@@ -7,6 +7,13 @@
       "source": "mcandeia/design-principles",
       "sourceType": "github"
     },
+    "caveman": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
+      "skillPath": "skills/caveman/SKILL.md",
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github"
+    },
     "design-by-ai": {
       "commit": "9e752f4ec75fbe8ddb206f442d73d028a4b2f9e9",
       "computedHash": "9142ea311b9b2ee98006ba82fc991d45f57bd41d52663af38447527061cdf73e",
