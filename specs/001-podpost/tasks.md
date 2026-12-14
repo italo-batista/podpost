@@ -1,11 +1,11 @@
 ---
 
-description: "Task list for PDF Audiobook implementation"
+description: "Task list for PodPost implementation"
 ---
 
-# Tasks: PDF Audiobook
+# Tasks: PodPost
 
-**Input**: Design documents from `/specs/001-pdf-audiobook/`
+**Input**: Design documents from `/specs/001-podpost/`
 
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
 
@@ -23,7 +23,7 @@ description: "Task list for PDF Audiobook implementation"
 
 **Purpose**: Initialize the repository, application structure, dependencies, and release metadata.
 
-- [ ] T001 Create the multi-service source layout in apps/web/, services/api/, services/worker/, contracts/, deploy/, docker/, and tests/ per specs/001-pdf-audiobook/plan.md
+- [ ] T001 Create the multi-service source layout in apps/web/, services/api/, services/worker/, contracts/, deploy/, docker/, and tests/ per specs/001-podpost/plan.md
 - [ ] T002 [P] Initialize the Python API project and dependencies in services/api/pyproject.toml
 - [ ] T003 [P] Initialize the Python worker project and dependencies in services/worker/pyproject.toml
 - [ ] T004 [P] Initialize the React/TypeScript frontend project with React, Material UI, and react-dropzone dependencies in apps/web/package.json
@@ -46,7 +46,7 @@ description: "Task list for PDF Audiobook implementation"
 - [ ] T012 Implement deployment configuration loading and fail-closed startup validation for data-model.md `Deployment Configuration.public_host`, `Deployment Configuration.provider_display_name`, `Deployment Configuration.privacy_policy_url`, `Deployment Configuration.text_provider`, `Deployment Configuration.speech_provider`, `Deployment Configuration.provider_endpoint`, `Deployment Configuration.provider_credentials`, `Deployment Configuration.max_upload_bytes`, `Deployment Configuration.max_requests`, `Deployment Configuration.max_concurrent_conversions`, and `Deployment Configuration.artifact_retention_seconds` in services/api/app/adapters/config.py and services/worker/app/config.py
 - [ ] T013 [P] Implement immutable data-model.md `Conversion.config_version` snapshot/reference handling in services/api/app/domain/conversion.py and services/worker/app/config.py
 - [ ] T014 Add PostgreSQL models and migrations for Conversion fields in data-model.md, including Conversion.id, Conversion.created_at, Conversion.updated_at, Conversion.state, Conversion.config_version, Conversion.progress_stage, Conversion.progress_percent, Conversion.source_filename, Conversion.source_size_bytes, Conversion.source_media_type, Conversion.source_object_ref, Conversion.audio_object_ref, Conversion.audio_size_bytes, Conversion.failure_code, and Conversion.expires_at in services/api/app/adapters/database.py
-- [ ] T015 Add private source and audiobook artifact persistence with deployment/job scoping for data-model.md `Conversion Artifact.conversion_id`, `Conversion Artifact.kind`, `Conversion Artifact.object_ref`, `Conversion Artifact.media_type`, `Conversion Artifact.size_bytes`, `Conversion Artifact.checksum`, and `Conversion Artifact.expires_at` in services/api/app/adapters/object_storage.py
+- [ ] T015 Add private source and PodPost audio artifact persistence with deployment/job scoping for data-model.md `Conversion Artifact.conversion_id`, `Conversion Artifact.kind`, `Conversion Artifact.object_ref`, `Conversion Artifact.media_type`, `Conversion Artifact.size_bytes`, `Conversion Artifact.checksum`, and `Conversion Artifact.expires_at` in services/api/app/adapters/object_storage.py
 - [ ] T016 Implement RabbitMQ job publishing and versioned ConversionJob validation for contracts/conversion-job.schema.json in services/api/app/adapters/broker.py
 - [ ] T017 Implement the worker consumer and bounded idempotent attempt handling in services/worker/app/consumer/job_consumer.py
 - [ ] T018 Implement authenticated internal worker callback clients for progress, complete, and fail in services/api/app/api/internal_callbacks.py
@@ -58,9 +58,9 @@ description: "Task list for PDF Audiobook implementation"
 
 ---
 
-## Phase 3: User Story 1 - Convert a PDF into an audiobook (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Convert a PDF with PodPost (Priority: P1) 🎯 MVP
 
-**Goal**: Let a person upload a compatible PDF, follow live progress, and download only a completed MP3 audiobook.
+**Goal**: Let a person upload a compatible PDF, follow live progress, and download only completed PodPost MP3 audio.
 
 **Independent Test**: Upload a small text-based PDF through the browser and verify accessible live status, a reproducible completed MP3 download, and no download before completion.
 
@@ -95,16 +95,16 @@ description: "Task list for PDF Audiobook implementation"
 
 ### Implementation for User Story 2
 
-- [ ] T038 [P] [US2] Create parameterized Helm chart metadata, values, and templates in deploy/helm/audiobook/Chart.yaml, deploy/helm/audiobook/values.yaml, and deploy/helm/audiobook/templates/
-- [ ] T039 [P] [US2] Add data-model.md `Deployment Configuration.public_host`, `Deployment Configuration.privacy_policy_url`, `Deployment Configuration.provider_display_name`, `Deployment Configuration.text_provider`, `Deployment Configuration.speech_provider`, `Deployment Configuration.max_upload_bytes`, `Deployment Configuration.max_requests`, `Deployment Configuration.max_concurrent_conversions`, and `Deployment Configuration.artifact_retention_seconds` to deploy/helm/audiobook/values.yaml
-- [ ] T040 [US2] Add Gateway API routes and hostname/TLS configuration for each release in deploy/helm/audiobook/templates/gateway.yaml
-- [ ] T041 [US2] Add API, worker, and web Deployments with independently versioned images and resource settings in deploy/helm/audiobook/templates/deployment.yaml
-- [ ] T042 [US2] Configure external Secret references for data-model.md `Deployment Configuration.provider_credentials`, `Deployment Configuration.database`, `Deployment Configuration.broker`, and `Deployment Configuration.object_storage` in deploy/helm/audiobook/templates/secrets.yaml
-- [ ] T043 [US2] Add namespace and isolate PostgreSQL, RabbitMQ virtual host/queues, and object-storage scope for data-model.md `Deployment Configuration.database`, `Deployment Configuration.broker`, and `Deployment Configuration.object_storage` in deploy/helm/audiobook/templates/dependencies.yaml
+- [ ] T038 [P] [US2] Create parameterized Helm chart metadata, values, and templates in deploy/helm/podpost/Chart.yaml, deploy/helm/podpost/values.yaml, and deploy/helm/podpost/templates/
+- [ ] T039 [P] [US2] Add data-model.md `Deployment Configuration.public_host`, `Deployment Configuration.privacy_policy_url`, `Deployment Configuration.provider_display_name`, `Deployment Configuration.text_provider`, `Deployment Configuration.speech_provider`, `Deployment Configuration.max_upload_bytes`, `Deployment Configuration.max_requests`, `Deployment Configuration.max_concurrent_conversions`, and `Deployment Configuration.artifact_retention_seconds` to deploy/helm/podpost/values.yaml
+- [ ] T040 [US2] Add Gateway API routes and hostname/TLS configuration for each release in deploy/helm/podpost/templates/gateway.yaml
+- [ ] T041 [US2] Add API, worker, and web Deployments with independently versioned images and resource settings in deploy/helm/podpost/templates/deployment.yaml
+- [ ] T042 [US2] Configure external Secret references for data-model.md `Deployment Configuration.provider_credentials`, `Deployment Configuration.database`, `Deployment Configuration.broker`, and `Deployment Configuration.object_storage` in deploy/helm/podpost/templates/secrets.yaml
+- [ ] T043 [US2] Add namespace and isolate PostgreSQL, RabbitMQ virtual host/queues, and object-storage scope for data-model.md `Deployment Configuration.database`, `Deployment Configuration.broker`, and `Deployment Configuration.object_storage` in deploy/helm/podpost/templates/dependencies.yaml
 - [ ] T044 [US2] Implement immutable-at-acceptance data-model.md `Conversion.config_version` snapshots and reject in-flight configuration changes in services/api/app/application/create_conversion.py and services/worker/app/config.py
 - [ ] T045 [US2] Validate public_host, provider, endpoint, credential, limit, database, broker, and object-storage readiness inputs in services/api/app/adapters/config.py
 - [ ] T046 [US2] Add deployment identity and isolated data scopes to RabbitMQ job publication and worker consumption in services/api/app/adapters/broker.py and services/worker/app/consumer/job_consumer.py
-- [ ] T047 [US2] Add Helm manifest validation, image/rollout configuration, and readiness gates in deploy/helm/audiobook/templates/ and deploy/helm/audiobook/values.schema.json
+- [ ] T047 [US2] Add Helm manifest validation, image/rollout configuration, and readiness gates in deploy/helm/podpost/templates/ and deploy/helm/podpost/values.schema.json
 
 **Checkpoint**: Two independently addressable releases can serve conversions with isolated configuration and infrastructure.
 
@@ -140,10 +140,10 @@ description: "Task list for PDF Audiobook implementation"
 - [ ] T058 [P] Add CI formatting, static analysis, Python and frontend test execution, OpenAPI/schema validation, container build, and Helm manifest linting in .github/workflows/ci.yml
 - [ ] T059 [P] Add pull-request overview generation containing change summary, affected areas, verification, and risks in .github/workflows/pr-overview.yml
 - [ ] T060 [P] Add version/release consistency checks for VERSION and CHANGELOG.md in .github/workflows/release.yml
-- [ ] T061 [P] Add safe release and promotion/readiness/rollback configuration in deploy/helm/audiobook/templates/
+- [ ] T061 [P] Add safe release and promotion/readiness/rollback configuration in deploy/helm/podpost/templates/
 - [ ] T062 Add measurable acceptance verification in tests/e2e/ for SC-001: 95% of compatible 30-page PDFs complete within 10 minutes, and SC-006: 95% of available status/progress changes become visible in-browser within 3 seconds
 - [ ] T063 Validate public/internal API contracts and conversion-job.schema.json against contracts/openapi.yaml and contracts/conversion-job.schema.json
-- [ ] T064 Review the implementation against .specify/memory/constitution.md and record material compliance or explicit exceptions in specs/001-pdf-audiobook/tasks.md
+- [ ] T064 Review the implementation against .specify/memory/constitution.md and record material compliance or explicit exceptions in specs/001-podpost/tasks.md
 - [ ] T065 [P] Add pytest API unit and integration coverage for upload validation, state transitions, cleanup, and redaction in services/api/tests/
 - [ ] T066 [P] Add pytest worker coverage for PDF compatibility, text extraction, provider failures, retries, and complete-only audio publication in services/worker/tests/
 - [ ] T067 [P] Add Vitest and React Testing Library coverage for accessible file selection, drag-and-drop, provider disclosure, and live status UI in apps/web/tests/
@@ -203,11 +203,11 @@ T034 Public status/SSE endpoints in services/api/app/api/conversions.py
 ## Parallel Example: User Story 2
 
 ```text
-T038 Helm chart structure in deploy/helm/audiobook/
-T039 Deployment values in deploy/helm/audiobook/values.yaml
-T040 Gateway API route in deploy/helm/audiobook/templates/gateway.yaml
-T041 Application Deployments in deploy/helm/audiobook/templates/deployment.yaml
-T043 Infrastructure scope in deploy/helm/audiobook/templates/dependencies.yaml
+T038 Helm chart structure in deploy/helm/podpost/
+T039 Deployment values in deploy/helm/podpost/values.yaml
+T040 Gateway API route in deploy/helm/podpost/templates/gateway.yaml
+T041 Application Deployments in deploy/helm/podpost/templates/deployment.yaml
+T043 Infrastructure scope in deploy/helm/podpost/templates/dependencies.yaml
 ```
 
 ## Parallel Example: User Story 3

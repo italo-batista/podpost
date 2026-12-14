@@ -1,12 +1,12 @@
-# Implementation Plan: PDF Audiobook
+# Implementation Plan: PodPost
 
-**Branch**: `001-pdf-audiobook` | **Date**: 2026-12-14 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-podpost` | **Date**: 2026-12-14 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/001-pdf-audiobook/spec.md`; user-selected Python, Kubernetes, Docker, TypeScript, React, reusable layout components, drag-and-drop interactions with live updates, and FastAPI REST API.
+**Input**: Feature specification from `specs/001-podpost/spec.md`; user-selected Python, Kubernetes, Docker, TypeScript, React, reusable layout components, drag-and-drop interactions with live updates, and FastAPI REST API.
 
 ## Summary
 
-Deliver a browser application that accepts PDFs by drag-and-drop or file selection and returns a completed audiobook. A TypeScript/React frontend uses Material UI for reusable layout and accessible components, with `react-dropzone` for file input. A public Python/FastAPI REST API validates uploads, owns conversion metadata, and exposes live status through Server-Sent Events. A separate Python worker consumes durable jobs, extracts text, and calls deployment-configured AI provider adapters to prepare text when configured and synthesize speech. PostgreSQL stores job metadata; a private S3-compatible object store retains temporary files; RabbitMQ separates long-running conversion work from interactive requests. Each independent Helm release gets its own host and isolated credentials, database, queue namespace, and object-storage scope. No central multi-deploy control plane is included.
+PodPost is a browser application that accepts PDFs by drag-and-drop or file selection and returns completed audio. A TypeScript/React frontend uses Material UI for reusable layout and accessible components, with `react-dropzone` for file input. A public Python/FastAPI REST API validates uploads, owns conversion metadata, and exposes live status through Server-Sent Events. A separate Python worker consumes durable jobs, extracts text, and calls deployment-configured AI provider adapters to prepare text when configured and synthesize speech. PostgreSQL stores job metadata; a private S3-compatible object store retains temporary files; RabbitMQ separates long-running conversion work from interactive requests. Each independent Helm release gets its own host and isolated credentials, database, queue namespace, and object-storage scope. No central multi-deploy control plane is included.
 
 ## Technical Context
 
@@ -46,7 +46,7 @@ Deliver a browser application that accepts PDFs by drag-and-drop or file selecti
 ### Documentation (this feature)
 
 ```text
-specs/001-pdf-audiobook/
+specs/001-podpost/
 ├── plan.md
 ├── research.md
 ├── data-model.md
@@ -89,7 +89,7 @@ contracts/
 ├── openapi.yaml
 └── conversion-job.schema.json
 deploy/
-├── helm/audiobook/           # independently parameterized release per deploy
+├── helm/podpost/             # independently parameterized PodPost release per deploy
 └── local/kind.yaml
 docker/
 ├── web.Dockerfile

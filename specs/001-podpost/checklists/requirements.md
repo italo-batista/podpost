@@ -1,4 +1,4 @@
-# Specification Quality Checklist: PDF Audiobook
+# Specification Quality Checklist: PodPost
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning  
 **Created**: 2026-12-14  

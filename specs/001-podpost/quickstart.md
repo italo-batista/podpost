@@ -1,6 +1,6 @@
-# Quickstart: PDF Audiobook
+# Quickstart: PodPost
 
-**Purpose**: Validate an independently configured deployment from a local Kubernetes cluster through browser download of a generated audiobook.
+**Purpose**: Validate an independently configured PodPost deployment from a local Kubernetes cluster through browser download of generated audio.
 
 > This is the planned local validation workflow. The application and deployment files are not implemented yet; command names and chart values become executable as their corresponding tasks are completed.
 
