@@ -21,6 +21,7 @@ One user request to turn a PDF into an audiobook.
 | `created_at` | timestamp | Set by the API when accepted |
 | `updated_at` | timestamp | Updated on every accepted state/progress change |
 | `state` | enum | `queued`, `processing`, `completed`, `failed`, `expired`; transitions below |
+| `config_version` | string | Immutable deployment configuration snapshot/reference accepted with the conversion |
 | `progress_stage` | enum/string | Safe user-facing stage; no provider secret or extracted text |
 | `progress_percent` | integer or null | 0–100 when provider/pipeline can report honest progress; otherwise null |
 | `source_filename` | string | Sanitized display name only; never used as a storage path |
