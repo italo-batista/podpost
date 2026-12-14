@@ -1,4 +1,4 @@
-# Research: PDF Audiobook
+# Research: PodPost
 
 **Date**: 2026-12-14
 **Scope**: Resolve technology and boundary decisions from the feature request and project constitution.
@@ -15,7 +15,7 @@
 ### Frontend and drag-and-drop
 
 - **Decision**: TypeScript + React, with Material UI for reusable responsive layout/form/status components and `react-dropzone` for drag-and-drop PDF selection. Keep the native accessible file-selection alternative and clear validation feedback. "Drag-and-drop layout" is interpreted as dragging a PDF into an upload area, not rearranging the page's widgets.
-- **Rationale**: Material UI offers production-ready React components and customization for a consistent composed layout; `react-dropzone` is a hooks-first React file-drop library with validation and markup control. Avoid creating a page-builder experience not justified by the audiobook use case.
+- **Rationale**: Material UI offers production-ready React components and customization for a consistent composed layout; `react-dropzone` is a hooks-first React file-drop library with validation and markup control. Avoid creating a page-builder experience not justified by PodPost.
 - **Alternatives considered**: Custom drag/drop handlers and custom design system. Rejected for the first iteration because it duplicates interaction and layout primitives without demonstrated value.
 - **Sources**: [Material UI overview](https://mui.com/material-ui/getting-started/); [react-dropzone documentation](https://react-dropzone.js.org/).
 

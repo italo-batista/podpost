@@ -1,6 +1,6 @@
-# Feature Specification: PDF Audiobook
+# Feature Specification: PodPost
 
-**Feature Branch**: `001-pdf-audiobook`
+**Feature Branch**: `001-podpost`
 
 **Created**: 2026-12-14
 
@@ -10,9 +10,9 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Converter PDF em audiolivro (Priority: P1)
+### User Story 1 - Converter PDF em áudio com o PodPost (Priority: P1)
 
-Uma pessoa acessa a aplicação web, envia um PDF e recebe um arquivo de áudio que reproduz o conteúdo textual do documento como audiolivro.
+Uma pessoa acessa o PodPost, envia um PDF e recebe um arquivo de áudio que reproduz o conteúdo textual do documento.
 
 **Why this priority**: A conversão é o valor central da aplicação.
 
@@ -20,7 +20,7 @@ Uma pessoa acessa a aplicação web, envia um PDF e recebe um arquivo de áudio 
 
 **Acceptance Scenarios**:
 
-1. **Given** uma pessoa acessa a aplicação e possui um PDF compatível, **When** envia o arquivo e a conversão termina, **Then** pode baixar e reproduzir o audiolivro.
+1. **Given** uma pessoa acessa o PodPost e possui um PDF compatível, **When** envia o arquivo e a conversão termina, **Then** pode baixar e reproduzir o áudio.
 2. **Given** uma pessoa possui um PDF compatível, **When** arrasta o arquivo para a área de envio ou o seleciona pelo controle de arquivos, **Then** a aplicação inicia o envio e mostra o estado atual sem exigir recarregamento da página.
 3. **Given** uma conversão está em andamento, **When** o processamento avança ou termina, **Then** a página atualiza seu estado em tempo real, sem exigir recarregamento.
 4. **Given** a pessoa envia um arquivo que não é um PDF compatível, **When** a aplicação valida o arquivo, **Then** informa o problema e como selecionar um arquivo aceito.
@@ -50,7 +50,7 @@ Uma pessoa responsável pela operação disponibiliza a aplicação em diferente
 
 Uma pessoa que encontra um PDF inválido ou uma falha durante a conversão recebe uma explicação compreensível e pode tentar novamente com um arquivo ou configuração corrigidos.
 
-**Why this priority**: Erros claros evitam que a pessoa confunda uma conversão incompleta com um audiolivro pronto.
+**Why this priority**: Erros claros evitam que a pessoa confunda uma conversão incompleta com um áudio pronto no PodPost.
 
 **Independent Test**: Enviar um PDF protegido, ilegível ou sem conteúdo textual compatível e confirmar que a pessoa recebe uma mensagem acionável sem receber um áudio incompleto como resultado final.
 
@@ -66,7 +66,7 @@ Uma pessoa que encontra um PDF inválido ou uma falha durante a conversão receb
 - PDFs com páginas sem texto, documentos digitalizados sem texto reconhecível, arquivos protegidos por senha, corrompidos ou vazios devem ser recusados com uma explicação compreensível.
 - Arquivos acima do limite configurado para a instância devem ser recusados antes de iniciar uma conversão.
 - Solicitações que excedam os limites configurados para o deploy devem ser recusadas sem iniciar trabalho adicional e sem expor detalhes de infraestrutura.
-- Se a geração do áudio falhar após o processamento parcial, nenhum resultado parcial deve ser apresentado como audiolivro completo.
+- Se a geração do áudio falhar após o processamento parcial, nenhum resultado parcial deve ser apresentado como áudio completo no PodPost.
 - Se as configurações de modelos ou credenciais de uma instância deixarem de funcionar, a falha deve ser reportada sem revelar credenciais.
 - O encerramento ou expiração de uma conversão não deve impedir novas tentativas com um arquivo válido.
 
@@ -94,7 +94,7 @@ Uma pessoa que encontra um PDF inválido ou uma falha durante a conversão receb
 ### Key Entities *(include if feature involves data)*
 
 - **PDF enviado**: Documento recebido para conversão, com nome, tamanho, estado de validação e estado do processamento.
-- **Audiolivro**: Arquivo de áudio concluído a partir do conteúdo do PDF, associado à conversão que o originou.
+- **PodPost Audio**: Arquivo de áudio concluído a partir do conteúdo do PDF, associado à conversão que o originou.
 - **Conversão**: Solicitação que acompanha o PDF desde o envio até a conclusão ou falha e disponibiliza o resultado ou uma explicação.
 - **Configuração do deploy**: Conjunto independente de endereço público, modelos, credenciais e limites operacionais que determina como uma instância atende às conversões.
 
@@ -103,7 +103,7 @@ Uma pessoa que encontra um PDF inválido ou uma falha durante a conversão receb
 ### Measurable Outcomes
 
 - **SC-001**: Pelo menos 95% dos PDFs compatíveis de até 30 páginas concluem a conversão em até 10 minutos quando os serviços necessários estão disponíveis.
-- **SC-002**: Pelo menos 90% das pessoas que enviam um PDF compatível conseguem obter e reproduzir o audiolivro sem assistência.
+- **SC-002**: Pelo menos 90% das pessoas que enviam um PDF compatível conseguem obter e reproduzir o áudio do PodPost sem assistência.
 - **SC-003**: Em testes com duas ou mais instâncias configuradas de maneira diferente, 100% das conversões usam exclusivamente os modelos e parâmetros da instância acessada.
 - **SC-004**: 100% dos arquivos recusados por incompatibilidade, excesso de tamanho, limite de uso ou falha de processamento recebem uma indicação de erro, e nenhum deles é apresentado como conversão concluída.
 - **SC-005**: A pessoa responsável consegue confirmar, por meio do endereço público, que uma instância pronta está acessível e usando a configuração declarada para ela.

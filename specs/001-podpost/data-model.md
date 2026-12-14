@@ -1,4 +1,4 @@
-# Data Model: PDF Audiobook
+# Data Model: PodPost
 
 **Date**: 2026-12-14
 **Owner**: FastAPI API service owns persistent conversion state. The worker processes jobs but does not access the API database.
@@ -13,7 +13,7 @@
 
 ### Conversion
 
-One user request to turn a PDF into an audiobook.
+One user request to turn a PDF into PodPost audio.
 
 | Field | Type | Rules |
 |---|---|---|
@@ -58,7 +58,7 @@ Temporary input PDF or generated audio stored outside the metadata database.
 | Field | Type | Rules |
 |---|---|---|
 | `conversion_id` | opaque identifier | References exactly one conversion in the same deployment |
-| `kind` | enum | `source_pdf` or `audiobook_audio` |
+| `kind` | enum | `source_pdf` or `podpost_audio` |
 | `object_ref` | opaque storage reference | Private, not derived from user filename, access scoped to deployment |
 | `media_type` | string | Server-detected for source; generated audio format for result |
 | `size_bytes` | integer | Positive; source must respect deploy limit |

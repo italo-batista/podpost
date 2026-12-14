@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
-  title: PDF Audiobook API
+  title: PodPost API
   version: 1.0.0
   description: Public REST API and same-origin live status stream for one configured deployment.
 servers:
   - url: https://{publicHost}
     variables:
       publicHost:
-        default: audiobook.example.com
+        default: podpost.example.com
 paths:
   /api/v1/config:
     get:
@@ -22,7 +22,7 @@ paths:
                 $ref: "#/components/schemas/PublicConfiguration"
   /api/v1/conversions:
     post:
-      summary: Upload a PDF and queue its audiobook conversion
+      summary: Upload a PDF and queue its PodPost audio conversion
       operationId: createConversion
       requestBody:
         required: true
@@ -102,7 +102,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ConversionId"
     get:
-      summary: Download completed audiobook
+      summary: Download completed PodPost audio
       operationId: downloadAudio
       responses:
         "200":
@@ -146,7 +146,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ConversionId"
     post:
-      summary: Report a fully generated audiobook
+      summary: Report a fully generated PodPost audio result
       operationId: completeConversion
       description: The worker must upload and verify the complete private object before calling this endpoint. The API validates that the object reference is within the conversion's deployment scope.
       security:

@@ -1,4 +1,4 @@
-# Feature Requirements Quality Checklist: PDF Audiobook
+# Feature Requirements Quality Checklist: PodPost
 
 **Purpose**: Avaliar clareza, completude, consistência e verificabilidade dos requisitos do recurso.
 **Created**: 2026-12-14
@@ -11,7 +11,7 @@
 ## Requirement Completeness
 
 - [ ] CHK001 Are the supported PDF properties that define a compatible input specified, including page-count and text-extraction boundaries? [Clarity, Spec §Assumptions]
-- [ ] CHK002 Are the required content transformations between extracted PDF text and narrated audiobook defined, including reading order and treatment of document elements such as headings or page numbers? [Gap, Spec §FR-002]
+- [ ] CHK002 Are the required content transformations between extracted PDF text and narrated PodPost audio defined, including reading order and treatment of document elements such as headings or page numbers? [Gap, Spec §FR-002]
 - [ ] CHK003 Are the configuration requirements for text processing and speech generation clear about which functions require an AI model and which may use non-AI processing? [Ambiguity, Spec §FR-007]
 - [ ] CHK004 Are requirements for deployment lifecycle and independent configuration bounded, including what "tantos deploys quanto desejado" means operationally? [Clarity, Spec §FR-006–FR-009]
 
@@ -30,7 +30,7 @@
 ## Acceptance Criteria Quality
 
 - [ ] CHK011 Are the measurement population, observation period, and meaning of "compatible PDF" defined well enough to evaluate the 95% conversion-time target? [Measurability, Spec §SC-001]
-- [ ] CHK012 Is the method for measuring whether 90% of users can obtain and reproduce an audiobook without assistance defined? [Ambiguity, Spec §SC-002]
+- [ ] CHK012 Is the method for measuring whether 90% of users can obtain and reproduce PodPost audio without assistance defined? [Ambiguity, Spec §SC-002]
 - [ ] CHK013 Are conditions for the three-second progress target clear when a provider or conversion stage cannot report a numeric percentage? [Clarity, Spec §SC-006]
 
 ## Scenario Coverage
