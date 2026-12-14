@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  title: PDF Audiobook API
+  version: 1.0.0
+  description: Public REST API and same-origin live status stream for one configured deployment.
+servers:
+  - url: https://{publicHost}
+    variables:
+      publicHost:
+        default: audiobook.example.com
+paths:
+  /api/v1/config:
+    get:
+      summary: Read public upload and provider disclosure settings
+      operationId: getPublicConfiguration
+      responses:
+        "200":
+          description: Safe, non-secret deployment settings shown before upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicConfiguration"
+  /api/v1/conversions:
+    post:
+      summary: Upload a PDF and queue its audiobook conversion
+      operationId: createConversion
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "202":
+          description: Validated PDF accepted for asynchronous conversion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversion"
+        "413":
+          description: Upload exceeds this deployment's configured maximum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: File is not a supported text-based PDF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Per-deployment request or concurrency limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Required conversion configuration or service is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/conversions/{conversionId}:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    get:
+      summary: Read conversion status and available progress
+      operationId: getConversion
+      responses:
+        "200":
+          description: Current conversion state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversion"
+        "404":
+          description: Unknown, expired, or inaccessible conversion
+  /api/v1/conversions/{conversionId}/events:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    get:
+      summary: Stream conversion status/progress updates
+      operationId: streamConversionEvents
+      description: Same-origin Server-Sent Events; clients recover by GETting the conversion resource after reconnect.
+      responses:
+        "200":
+          description: Event stream ends when the conversion becomes terminal
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE events with id, event `conversion`, and JSON ConversionEvent data.
+        "404":
+          description: Unknown, expired, or inaccessible conversion
+  /api/v1/conversions/{conversionId}/audio:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    get:
+      summary: Download completed audiobook
+      operationId: downloadAudio
+      responses:
+        "200":
+          description: Completed audio file
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+        "409":
+          description: Conversion is not complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Unknown, expired, or inaccessible conversion
+  /internal/v1/conversions/{conversionId}/progress:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    post:
+      summary: Report safe progress from the conversion worker
+      operationId: reportConversionProgress
+      description: Internal-only service endpoint; not routed through the public Gateway.
+      security:
+        - WorkerBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgressUpdate"
+      responses:
+        "204":
+          description: Progress accepted idempotently
+        "401":
+          description: Worker identity is invalid
+        "409":
+          description: Conversion is terminal or update is not valid for its state
+  /internal/v1/conversions/{conversionId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    post:
+      summary: Report a fully generated audiobook
+      operationId: completeConversion
+      description: The worker must upload and verify the complete private object before calling this endpoint. The API validates that the object reference is within the conversion's deployment scope.
+      security:
+        - WorkerBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletedArtifact"
+      responses:
+        "204":
+          description: Completed artifact recorded idempotently
+        "401":
+          description: Worker identity is invalid
+        "409":
+          description: Conversion is terminal or artifact metadata is invalid
+  /internal/v1/conversions/{conversionId}/fail:
+    parameters:
+      - $ref: "#/components/parameters/ConversionId"
+    post:
+      summary: Report an exhausted conversion failure
+      operationId: failConversion
+      description: Only allowlisted safe error codes are accepted; raw provider errors and credentials must not be sent.
+      security:
+        - WorkerBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FailureReport"
+      responses:
+        "204":
+          description: Failure recorded idempotently
+        "401":
+          description: Worker identity is invalid
+        "409":
+          description: Conversion is already terminal
+components:
+  securitySchemes:
+    WorkerBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque service token
+  parameters:
+    ConversionId:
+      name: conversionId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 32
+        maxLength: 128
+  schemas:
+    PublicConfiguration:
+      type: object
+      additionalProperties: false
+      required: [max_upload_bytes, providers, privacy_policy_url]
+      properties:
+        max_upload_bytes:
+          type: integer
+          minimum: 1
+        providers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        privacy_policy_url:
+          type: string
+          format: uri
+    Conversion:
+      type: object
+      additionalProperties: false
+      required: [id, state, created_at, updated_at, events_url]
+      properties:
+        id:
+          type: string
+          minLength: 32
+          maxLength: 128
+        state:
+          type: string
+          enum: [queued, processing, completed, failed, expired]
+        stage:
+          type: string
+          maxLength: 64
+        progress_percent:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        failure:
+          oneOf:
+            - $ref: "#/components/schemas/Problem"
+            - type: "null"
+        events_url:
+          type: string
+          format: uri-reference
+        audio_url:
+          type: [string, "null"]
+          format: uri-reference
+    ConversionEvent:
+      type: object
+      additionalProperties: false
+      required: [id, state, updated_at]
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+          enum: [queued, processing, completed, failed, expired]
+        stage:
+          type: string
+          maxLength: 64
+        progress_percent:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+        updated_at:
+          type: string
+          format: date-time
+    ProgressUpdate:
+      type: object
+      additionalProperties: false
+      required: [stage]
+      properties:
+        stage:
+          type: string
+          maxLength: 64
+        progress_percent:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+    CompletedArtifact:
+      type: object
+      additionalProperties: false
+      required: [object_ref, media_type, size_bytes, checksum]
+      properties:
+        object_ref:
+          type: string
+          minLength: 1
+          maxLength: 512
+        media_type:
+          const: audio/mpeg
+        size_bytes:
+          type: integer
+          minimum: 1
+        checksum:
+          type: string
+          minLength: 32
+          maxLength: 128
+    FailureReport:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum:
+            - unsupported_pdf
+            - no_extractable_text
+            - provider_unavailable
+            - provider_rejected_request
+            - synthesis_failed
+            - processing_timeout
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+          maxLength: 512
