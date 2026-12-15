@@ -4,9 +4,11 @@ Este guia sobe o PodPost em um cluster Kubernetes local `kind`, com PostgreSQL,
 RabbitMQ, armazenamento S3 local RustFS, API, worker e aplicação web. Os
 comandos abaixo devem ser executados a partir da raiz do repositório.
 
-Uma chave válida de um provedor de fala compatível com a API OpenAI é
-necessária para o worker ficar pronto e para converter PDFs. Não é preciso
-instalar Python ou Node.js para este fluxo: os serviços rodam em contêineres.
+Uma chave válida do provedor de fala configurado (`openai-compatible` ou
+`deepgram`) é necessária para o worker ficar pronto e para converter PDFs. A
+escolha vale para todo o deploy local; a página informa qual provedor receberá
+o texto antes do envio. Não é preciso instalar Python ou Node.js para este
+fluxo: os serviços rodam em contêineres.
 
 ## 1. Instalar e iniciar os pré-requisitos (macOS)
 
@@ -41,9 +43,21 @@ cp .env.example .env.local
 open -e .env.local
 ```
 
-Em `.env.local`:
+Em `deploy/local/values.yaml`, mantenha o padrão OpenAI ou selecione Deepgram
+para todo o deploy:
 
-1. Defina `SPEECH_PROVIDER_API_KEY` com uma chave válida do provedor de fala.
+```yaml
+speechProvider: deepgram
+speechModel: aura-2-thalia-en
+speechEndpoint: https://api.deepgram.com/v1
+providerDisplayName: Deepgram
+textProvider: ""
+textModel: ""
+```
+
+Para OpenAI, mantenha os valores existentes. Em `.env.local`:
+
+1. Defina `SPEECH_PROVIDER_API_KEY` com uma chave válida do provedor selecionado.
 2. Gere uma chave local para `RUSTFS_SSE_S3_MASTER_KEY` executando
    `openssl rand -base64 32` no Terminal; substitua o valor de exemplo por ela.
 
@@ -79,7 +93,9 @@ open http://localhost:8080
 
 Na página, selecione ou arraste um PDF com texto selecionável e inicie a
 conversão. O perfil local aceita PDFs de até 20 MB e 30 páginas. A conversão
-envia o conteúdo ao provedor de fala configurado e exige uma chave válida.
+envia o texto extraído ao provedor de fala configurado e exige uma chave
+válida. Deepgram usa o modelo configurado para selecionar voz e não pode ser
+combinado com preparação opcional de texto.
 
 Para verificar a API, em outro Terminal:
 
@@ -99,7 +115,8 @@ kubectl --context kind-podpost logs --namespace podpost-local deployment/podpost
 ```
 
 Se o worker não ficar pronto, confira se `SPEECH_PROVIDER_API_KEY` está
-preenchida no `.env.local` e recrie o Secret com o comando da etapa 3. Para
+preenchida no `.env.local`, se o modelo e endpoint correspondem ao provedor
+selecionado e recrie o Secret com o comando da etapa 3. Para
 mais comandos de diagnóstico, testes e detalhes do chart, consulte
 [`deploy/local/README.md`](deploy/local/README.md).
 

@@ -6,9 +6,11 @@
     "publicHost": {"type": "string", "minLength": 1},
     "providerDisplayName": {"type": "string", "minLength": 1},
     "privacyPolicyUrl": {"type": "string", "format": "uri", "pattern": "^https://"},
-    "speechProvider": {"type": "string", "const": "openai-compatible"},
+    "speechProvider": {"type": "string", "enum": ["openai-compatible", "deepgram"]},
     "speechModel": {"type": "string", "minLength": 1},
     "speechEndpoint": {"type": "string", "format": "uri"},
+    "textProvider": {"type": "string", "enum": ["", "openai-compatible"]},
+    "textModel": {"type": "string"},
     "limits": {
       "type": "object",
       "properties": {
@@ -32,5 +34,19 @@
       "type": "object",
       "required": ["provider", "database", "broker", "objectStorage", "workerToken"]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"speechProvider": {"const": "deepgram"}},
+        "required": ["speechProvider"]
+      },
+      "then": {
+        "properties": {
+          "textProvider": {"enum": [""]},
+          "textModel": {"enum": [""]}
+        }
+      }
+    }
+  ]
 }

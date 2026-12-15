@@ -11,7 +11,7 @@ application and CI build the same three service images used by the Helm release.
 - Docker
 - `kind`, `kubectl`, Helm 3
 - Python 3.12+, Node.js 24+
-- An API key for an OpenAI-compatible speech endpoint
+- An API key for the deployment-selected OpenAI-compatible or Deepgram speech provider
 
 ## Create the cluster and local secrets
 
@@ -22,7 +22,7 @@ cp .env.example .env.local
 ```
 
 Edit `.env.local` with local-only database, broker, object-store, worker-token,
-and speech-provider values. Keep it private; the root `.gitignore` excludes it.
+and speech-provider key. Keep it private; the root `.gitignore` excludes it.
 The checked-in values are disposable examples, not production credentials.
 RustFS requires a base64-encoded 32-byte SSE-S3 master key; generate one locally
 without printing it with:
@@ -30,6 +30,19 @@ without printing it with:
 ```sh
 printf 'RUSTFS_SSE_S3_MASTER_KEY=%s\n' "$(openssl rand -base64 32)" >> .env.local
 ```
+
+Select the provider for the whole deployment in `deploy/local/values.yaml`.
+The checked-in configuration retains the OpenAI-compatible default. For
+For Deepgram, set these values and leave `textProvider` and `textModel` unset:
+
+```yaml
+speechProvider: deepgram
+speechModel: aura-2-thalia-en
+speechEndpoint: https://api.deepgram.com/v1
+providerDisplayName: Deepgram
+```
+
+The upload page displays the configured provider before a PDF is submitted.
 
 ```sh
 kubectl create secret generic podpost-local-secrets \
@@ -99,9 +112,10 @@ curl --fail http://localhost:8080/health/ready
 ```
 
 For a failed readiness check, verify the referenced Secrets, database and broker
-service status, RustFS bucket, provider endpoint, and Gateway/TLS setup. The API
-and worker intentionally report safe dependency status rather than secret or
-provider response details.
+service status, RustFS bucket, provider endpoint/model, and Gateway/TLS setup.
+Deepgram cannot be combined with optional text preparation in this release. The
+API and worker intentionally report safe dependency status rather than secret
+or provider response details.
 
 The chart uses rolling updates with readiness gates. Production releases should
 use `helm upgrade --install --atomic --wait --timeout 15m` so a failed rollout is

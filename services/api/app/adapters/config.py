@@ -57,8 +57,16 @@ class Settings(BaseSettings):
             "WORKER_TOKEN": self.worker_token,
         }
         errors = [name for name, value in required.items() if not value]
-        if self.speech_provider and self.speech_provider != "openai-compatible":
-            errors.append("SPEECH_PROVIDER must be openai-compatible")
+        if self.speech_provider and self.speech_provider not in {
+            "openai-compatible",
+            "deepgram",
+        }:
+            errors.append("SPEECH_PROVIDER must be openai-compatible or deepgram")
+        if self.speech_provider == "deepgram" and (self.text_provider or self.text_model):
+            errors.append(
+                "TEXT_PROVIDER and TEXT_MODEL must be unset when "
+                "SPEECH_PROVIDER is deepgram"
+            )
         if self.text_provider and self.text_provider != "openai-compatible":
             errors.append("TEXT_PROVIDER must be openai-compatible")
         if self.text_provider and not self.text_model:

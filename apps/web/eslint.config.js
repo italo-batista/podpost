@@ -7,10 +7,12 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      "build",
       "node_modules",
       "coverage",
       "test-results",
       "playwright-report",
+      "**/*.min.js",
     ],
   },
   js.configs.recommended,
