@@ -8,6 +8,24 @@
 
 **Input**: User description: "Create a foundational platform & quality-assurance increment to retrofit the existing application (currently at v0.1.0) with observability, failure alerting, integration testing, and release architecture documentation, establishing the baseline for v0.2.0."
 
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: Which zero-cost notification channel should be the primary destination for alerts? → A:
+  ntfy.sh webhook, configured through environment variables.
+- Q: What default failure thresholds and repeat-notification cooldown should alert rules use? →
+  A: Combined thresholds: failure rate above 10% with at least 20 requests in 5 minutes, or at
+  least 5 failures per provider in 5 minutes; require 2 minutes sustained and repeat no more
+  often than every 30 minutes.
+- Q: How should developers start the local Prometheus and Grafana stack? → A: Deploy both in
+  the existing local Kubernetes environment.
+- Q: How should integration tests prevent calls to paid external APIs while exercising the
+  OpenAI adapter? → A: Intercept outbound provider HTTP with deterministic fakes and offline
+  cassette replay; run one parameterized contract suite for each supported adapter. Any live
+  cassette recording is separate from the default test suite and CI, with credentials and
+  sensitive data removed.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Observe application and provider health (Priority: P1)
@@ -85,7 +103,10 @@ and accurate metrics using isolated test services.
    **When** the integration suite exercises the adapter, **Then** each response is handled
    according to the application contract and the expected request and failure metrics are
    emitted.
-3. **Given** integration tests run locally or in CI, **When** the single documented command
+3. **Given** the application supports multiple provider adapters, **When** the shared contract
+   suite runs, **Then** each supported adapter is checked against the same normalized success,
+   authentication, rate-limit, timeout, error, and metric expectations.
+4. **Given** integration tests run locally or in CI, **When** the single documented command
    executes, **Then** the suite completes using isolated test doubles or temporary containers
    and makes no paid external API calls.
 
@@ -132,6 +153,8 @@ and lint scripts on changed code.
   can diagnose the stack failure through its documented startup and health checks.
 - Integration tests encounter unavailable test infrastructure; they fail clearly without
   falling back to real paid provider credentials or endpoints.
+- A recorded response fixture contains a credential, sensitive payload, or stale response; it
+  is rejected or sanitized before replay, and replay never falls back to a live provider.
 - A dashboard or alert rule references a metric that has changed; the release checks identify
   the mismatch before it is treated as a valid operational view.
 
@@ -143,14 +166,21 @@ and lint scripts on changed code.
   with total request count, request duration, and failure measurements.
 - **FR-002**: Request and failure measurements MUST be segmented by provider, operation, and
   bounded status or error category, and MUST NOT include credentials or sensitive request data.
-- **FR-003**: The repository MUST provide reproducible local/containerized Prometheus and
-  Grafana services with automatically provisioned datasource configuration and at least one
-  dashboard for request throughput, error rate, and provider health.
+- **FR-003**: The repository MUST provide reproducible Prometheus and Grafana services deployed
+  in the existing local Kubernetes environment, with automatically provisioned datasource
+  configuration and at least one dashboard for request throughput, error rate, and provider
+  health. A separate Docker Compose-only monitoring setup is out of scope.
 - **FR-004**: The system MUST provide version-controlled alert rules for configurable failure
   counts or rates over a configurable time window, including duration and cooldown controls.
+  Defaults MUST alert when either the failure rate exceeds 10% with at least 20 requests in a
+  5-minute window, or one provider has at least 5 failures in a 5-minute window. Either
+  condition MUST remain true for 2 minutes before firing, and notifications for the same alert
+  MUST repeat no more often than every 30 minutes. Operators MUST be able to override these
+  defaults through configuration.
 - **FR-005**: Alert delivery MUST support at least one zero-cost email or webhook-based
   notification channel configured through environment variables; notification secrets MUST NOT
-  be hardcoded or committed.
+  be hardcoded or committed. The primary channel MUST be an ntfy.sh webhook, configured through
+  environment variables.
 - **FR-006**: An operator MUST be able to trigger and verify an end-to-end alert using simulated
   failures without causing a paid external API call.
 - **FR-007**: Alert rules MUST link to version-controlled runbooks that document diagnosis,
@@ -165,11 +195,18 @@ and lint scripts on changed code.
 - **FR-010**: Existing public interfaces, adapters, configuration schemas, and non-obvious
   domain logic MUST include current language-standard documentation.
 - **FR-011**: A separate integration suite MUST exercise real application wiring for
-  configuration loading, request handling, serialization, and error handling.
+  configuration loading, request handling, serialization, and error handling. The suite MUST
+  provide one parameterized provider contract that runs against every currently supported
+  provider adapter.
 - **FR-012**: The integration suite MUST cover the OpenAI provider adapter's success, rate-limit,
-  timeout, and general-error behavior, and verify request and failure metric updates.
-- **FR-013**: Integration tests MUST use isolated test doubles or ephemeral containers and MUST
-  NOT consume paid external API quotas in local or CI runs.
+  timeout, and general-error behavior, and verify request and failure metric updates. The shared
+  contract MUST also verify normalized success, authentication and rate-limit error mapping,
+  timeout handling, and metric emission for each supported adapter.
+- **FR-013**: Integration tests MUST intercept outbound provider HTTP using deterministic test
+  doubles or isolated ephemeral services and MUST NOT use real provider credentials or consume
+  paid external API quotas in local or CI runs. Optional recorded-response fixtures MUST be
+  replayed offline, contain no credentials or sensitive data, and MUST NOT be refreshed by the
+  default local or CI test command. Any live recording workflow MUST be separate and explicit.
 - **FR-014**: A single documented command or script MUST run the integration suite locally and
   in CI.
 - **FR-015**: The repository MUST define standard code-formatting and lint rules, provide
@@ -185,7 +222,9 @@ and lint scripts on changed code.
 - **Notification destination**: An environment-configured zero-cost channel used to deliver
   alerts without storing credentials in source control.
 - **Integration scenario**: An isolated test case describing configured inputs, simulated
-  provider behavior, expected application outcome, and expected emitted measurements.
+  provider behavior or approved offline response fixture, expected application outcome, and
+  expected emitted measurements; provider scenarios share one contract across supported
+  adapters.
 - **Release architecture overview**: A version-specific description of components, data flows,
   dependencies, and operational signal paths.
 - **Style rule set**: The repository's documented formatting and lint conventions and their
@@ -202,8 +241,9 @@ and lint scripts on changed code.
   provisioned dashboard with request throughput, error rate, and provider health.
 - **SC-003**: A simulated threshold-crossing failure produces an end-to-end notification, while
   below-threshold and cooldown scenarios produce no extra notification.
-- **SC-004**: All four specified OpenAI adapter outcomes—success, rate limit, timeout, and
-  general error—are exercised by the integration suite without paid API calls.
+- **SC-004**: Every supported provider adapter passes the shared contract suite; the OpenAI
+  adapter's success, rate-limit, timeout, and general-error outcomes are covered without paid
+  API calls.
 - **SC-005**: One documented command runs the isolated integration suite in both local and CI
   environments and reports failures with a non-success result.
 - **SC-006**: The v0.1.0 architecture overview covers every required component and flow, and
@@ -220,10 +260,13 @@ and lint scripts on changed code.
   overview documents the existing system plus the observability and alerting paths established
   by this increment.
 - OpenAI adapter integration tests use a controlled local test double or ephemeral service and
-  do not require live OpenAI credentials.
+  do not require live OpenAI credentials. All supported providers use the same parameterized
+  contract expectations; any recorded-response fixtures are sanitized and replayed offline.
 - Operators supply notification configuration and secrets privately through environment or
   secret-management facilities; repository examples contain placeholders only.
-- Local observability is for development and verification; production notification delivery
-  requires an operator-configured supported free channel.
+- Local observability is for development and verification; ntfy.sh notification delivery
+  requires operator-configured environment values, and alert payloads contain no sensitive data.
+- The observability stack joins the existing local Kubernetes workflow; developers do not need a
+  separate Docker Compose runtime for monitoring.
 - Formatting and linting scripts follow the repository's existing language and tooling
   conventions where available.
