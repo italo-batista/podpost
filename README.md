@@ -66,3 +66,9 @@ secret references without printing secret contents.
 
 See [`specs/001-podpost/`](specs/001-podpost/) for product requirements,
 architecture, contracts, and implementation tasks.
+
+## Release architecture
+
+- [v0.1.0 - initial application](docs/architecture/v0.1.0.md)
+- [v0.2.0 - deployment-selected Deepgram TTS](docs/architecture/v0.2.0.md)
+- [v0.3.0 - platform quality assurance target](docs/architecture/v0.3.0.md)

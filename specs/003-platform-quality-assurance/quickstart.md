@@ -1,4 +1,4 @@
-# Quickstart: Validate Platform Quality Assurance
+# Quickstart: Validate Platform Quality Assurance for v0.3.0
 
 This guide describes the planned verification workflow. The implementation phase will add the
 commands and files referenced here.
@@ -24,11 +24,15 @@ Run the one-command integration gate:
 scripts/test-integration.sh
 ```
 
-The script runs the API and worker integration-marked suites. The API suite exercises
-configuration loading, real FastAPI routing and serialization, and `/metrics`. The worker suite
-exercises the conversion/provider path against HTTPX-intercepted synthetic responses for
-success, authentication failure, rate limiting, timeout, malformed response, and server error.
-All provider endpoints use test fixtures and no live provider credential is supplied.
+The script runs the API and worker integration-marked suites. The API suite exercises configuration loading, real FastAPI routing and serialization, API
+request metrics, SQLAlchemy call metrics, and storage/broker adapter outcomes. The worker suite
+verifies readiness request metric deltas and exercises the conversion/provider path against
+HTTPX-intercepted synthetic responses for success,
+authentication failure, rate limiting, timeout, malformed response, and server error, as well as
+RabbitMQ and object-storage operation metrics. Both suites verify count, duration, and failure
+metric deltas. A terminal conversion, including a duplicate callback, must increment its terminal
+counter and observe duration exactly once. All provider endpoints use test fixtures; no live
+provider credential is supplied.
 
 ## Start Local Observability
 
@@ -57,7 +61,8 @@ docker compose -f deploy/observability/compose.yaml ps
 ```
 
 Open Grafana at `http://127.0.0.1:3000` and confirm its provisioned datasource and dashboard
-show request throughput, error rate, latency, and provider health.
+show request throughput, error rate, latency, PostgreSQL/RabbitMQ/object-storage/provider health,
+and conversion outcomes.
 
 ## Verify Alert Delivery
 
@@ -73,10 +78,20 @@ Run the non-production alert smoke test:
 scripts/test-alert.sh
 ```
 
-The test profile emits synthetic provider failures with bounded labels, waits for the provisioned
-rule's 2-minute pending duration, verifies that Grafana enters the firing state, and checks
-delivery to a test ntfy topic or local webhook receiver. It never uses the configured speech
-provider API key. The runbook documents the expected notification and cooldown behavior.
+The test profile emits synthetic API, dependency, provider, and conversion failures with bounded
+labels. It verifies a below-threshold signal sends no notification, waits for the provisioned
+rule's 2-minute pending duration after a threshold crossing, confirms Grafana enters the firing
+state, checks delivery to a test ntfy topic or local webhook receiver, and verifies cooldown
+suppression. It never uses the configured speech provider API key. The runbook documents the
+expected notification and recovery behavior.
+
+## Verify the release gate
+
+The tagged-release workflow calls the reusable CI workflow before its publishing job. Confirm
+that the CI workflow includes the offline integration and release-metadata jobs and that the
+publishing job depends on the reusable workflow's success. The release metadata validator must
+accept the v0.3.0 package/chart versions and `v0.3.0` image tags; a failing check must block all
+image pushes.
 
 ## Formatting and Linting
 
