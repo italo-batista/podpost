@@ -42,9 +42,7 @@ async def test_openai_compatible_request_keeps_existing_defaults_and_contract():
 async def test_deepgram_request_uses_token_auth_and_model_voice_selection():
     async def handler(request):
         assert request.method == "POST"
-        assert str(request.url) == (
-            "https://api.deepgram.com/v1/speak?model=aura-2-thalia-en"
-        )
+        assert str(request.url) == ("https://api.deepgram.com/v1/speak?model=aura-2-thalia-en")
         assert request.headers["authorization"] == "Token provider-secret"
         assert request.headers["content-type"] == "application/json"
         assert json.loads(request.content) == {"text": "hello"}

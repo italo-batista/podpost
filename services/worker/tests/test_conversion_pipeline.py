@@ -124,9 +124,7 @@ async def test_configured_provider_completes_conversion_with_existing_artifact_c
         if provider == "deepgram"
         else "https://provider.example/v1/audio/speech"
     )
-    expected_auth = (
-        "Token provider-key" if provider == "deepgram" else "Bearer provider-key"
-    )
+    expected_auth = "Token provider-key" if provider == "deepgram" else "Bearer provider-key"
     audio = b"ID3" + provider.encode()
     requests = []
 

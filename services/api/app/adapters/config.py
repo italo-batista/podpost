@@ -64,8 +64,7 @@ class Settings(BaseSettings):
             errors.append("SPEECH_PROVIDER must be openai-compatible or deepgram")
         if self.speech_provider == "deepgram" and (self.text_provider or self.text_model):
             errors.append(
-                "TEXT_PROVIDER and TEXT_MODEL must be unset when "
-                "SPEECH_PROVIDER is deepgram"
+                "TEXT_PROVIDER and TEXT_MODEL must be unset when SPEECH_PROVIDER is deepgram"
             )
         if self.text_provider and self.text_provider != "openai-compatible":
             errors.append("TEXT_PROVIDER must be openai-compatible")
