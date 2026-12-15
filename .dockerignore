@@ -3,6 +3,8 @@
 .agents
 .specify
 specs
+Dockerfile*
+.dockerignore
 node_modules
 **/node_modules
 **/__pycache__
@@ -16,5 +18,10 @@ node_modules
 .env.*
 !.env.example
 *.log
+*.log*
 tests
 **/tests
+secrets/
+*.secret.yaml
+*.key
+*.crt

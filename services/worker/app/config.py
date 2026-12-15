@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from functools import lru_cache
+from urllib.parse import urlparse
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,12 +50,32 @@ class WorkerSettings(BaseSettings):
         errors = [name for name, value in required.items() if not value]
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", self.deployment_id):
             errors.append("DEPLOYMENT_ID must be a DNS-compatible identifier")
-        if self.speech_provider and self.speech_provider != "openai-compatible":
-            errors.append("SPEECH_PROVIDER must be openai-compatible")
+        if self.speech_provider and self.speech_provider not in {
+            "openai-compatible",
+            "deepgram",
+        }:
+            errors.append("SPEECH_PROVIDER must be openai-compatible or deepgram")
+        if self.speech_provider == "deepgram" and (self.text_provider or self.text_model):
+            errors.append(
+                "TEXT_PROVIDER and TEXT_MODEL must be unset when "
+                "SPEECH_PROVIDER is deepgram"
+            )
         if self.text_provider and (
             self.text_provider != "openai-compatible" or not self.text_model
         ):
             errors.append("TEXT_PROVIDER requires a supported provider and TEXT_MODEL")
+        if self.speech_endpoint:
+            parsed = urlparse(self.speech_endpoint)
+            local_http = self.app_environment == "development" and parsed.hostname in {
+                "localhost",
+                "127.0.0.1",
+                "minio",
+                "podpost-object-storage",
+            }
+            if parsed.scheme != "https" and not local_http:
+                errors.append("SPEECH_ENDPOINT must use HTTPS")
+            if not parsed.hostname:
+                errors.append("SPEECH_ENDPOINT must be a valid URL")
         if self.max_pdf_pages <= 0 or self.max_attempts not in range(1, 4):
             errors.append("MAX_PDF_PAGES and MAX_ATTEMPTS must be positive and attempts at most 3")
         return errors

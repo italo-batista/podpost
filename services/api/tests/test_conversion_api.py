@@ -134,7 +134,12 @@ def test_upload_validates_before_publishing_and_returns_capability(monkeypatch):
         )
         assert failed.status_code == 204
         assert all(failed_id not in key for key in app.state.storage.objects)
-        assert client.get(f"/api/v1/conversions/{failed_id}").json()["state"] == "failed"
+        failed_status = client.get(f"/api/v1/conversions/{failed_id}").json()
+        assert failed_status["state"] == "failed"
+        assert failed_status["failure"]["code"] == "provider_unavailable"
+        assert "temporariamente indisponível" in failed_status["failure"]["message"]
+        assert "provider-secret" not in repr(failed_status)
+        assert "internal details" not in repr(failed_status)
 
         jobs_before_rejected_upload = len(app.state.broker.jobs)
         rejected = client.post(
