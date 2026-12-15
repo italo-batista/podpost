@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: podpost
+  labels:
+    app.kubernetes.io/name: podpost
+    app.kubernetes.io/instance: {{ .Release.Name }}
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: podpost-worker-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: podpost-worker
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: podpost-api
+      ports:
+        - protocol: TCP
+          port: 8001

@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class WorkerSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+    app_environment: str = "production"
+    deployment_id: str = "podpost"
+    broker_url: str | None = Field(default=None, repr=False)
+    worker_token: str | None = Field(default=None, repr=False)
+    internal_api_url: str | None = None
+    object_storage_endpoint: str | None = None
+    object_storage_bucket: str | None = None
+    object_storage_access_key: str | None = Field(default=None, repr=False)
+    object_storage_secret_key: str | None = Field(default=None, repr=False)
+    object_storage_region: str = "us-east-1"
+    text_provider: str | None = None
+    text_model: str | None = None
+    speech_provider: str | None = None
+    speech_model: str | None = None
+    speech_voice: str = "alloy"
+    speech_endpoint: str | None = None
+    speech_provider_api_key: str | None = Field(default=None, repr=False)
+    max_pdf_pages: int = 30
+    max_attempts: int = 3
+
+    def validation_errors(self) -> list[str]:
+        required = {
+            "BROKER_URL": self.broker_url,
+            "WORKER_TOKEN": self.worker_token,
+            "INTERNAL_API_URL": self.internal_api_url,
+            "OBJECT_STORAGE_ENDPOINT": self.object_storage_endpoint,
+            "OBJECT_STORAGE_BUCKET": self.object_storage_bucket,
+            "OBJECT_STORAGE_ACCESS_KEY": self.object_storage_access_key,
+            "OBJECT_STORAGE_SECRET_KEY": self.object_storage_secret_key,
+            "SPEECH_PROVIDER": self.speech_provider,
+            "SPEECH_MODEL": self.speech_model,
+            "SPEECH_ENDPOINT": self.speech_endpoint,
+            "SPEECH_PROVIDER_API_KEY": self.speech_provider_api_key,
+        }
+        errors = [name for name, value in required.items() if not value]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", self.deployment_id):
+            errors.append("DEPLOYMENT_ID must be a DNS-compatible identifier")
+        if self.speech_provider and self.speech_provider != "openai-compatible":
+            errors.append("SPEECH_PROVIDER must be openai-compatible")
+        if self.text_provider and (
+            self.text_provider != "openai-compatible" or not self.text_model
+        ):
+            errors.append("TEXT_PROVIDER requires a supported provider and TEXT_MODEL")
+        if self.max_pdf_pages <= 0 or self.max_attempts not in range(1, 4):
+            errors.append("MAX_PDF_PAGES and MAX_ATTEMPTS must be positive and attempts at most 3")
+        return errors
+
+    def config_version(self) -> str:
+        snapshot = {
+            "deployment_id": self.deployment_id,
+            "text_provider": self.text_provider,
+            "text_model": self.text_model,
+            "speech_provider": self.speech_provider,
+            "speech_model": self.speech_model,
+            "speech_voice": self.speech_voice,
+            "speech_endpoint": self.speech_endpoint,
+        }
+        encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(encoded).hexdigest()[:32]
+
+
+@lru_cache
+def get_settings() -> WorkerSettings:
+    return WorkerSettings()

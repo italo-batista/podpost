@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podpost-config
+  labels:
+    app.kubernetes.io/name: podpost
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  APP_ENVIRONMENT: {{ .Values.appEnvironment | quote }}
+  DEPLOYMENT_ID: {{ .Release.Name | quote }}
+  PUBLIC_HOST: {{ .Values.publicHost | quote }}
+  PROVIDER_DISPLAY_NAME: {{ .Values.providerDisplayName | quote }}
+  PRIVACY_POLICY_URL: {{ .Values.privacyPolicyUrl | quote }}
+  TEXT_PROVIDER: {{ .Values.textProvider | quote }}
+  TEXT_MODEL: {{ .Values.textModel | quote }}
+  SPEECH_PROVIDER: {{ .Values.speechProvider | quote }}
+  SPEECH_MODEL: {{ .Values.speechModel | quote }}
+  SPEECH_VOICE: {{ .Values.speechVoice | quote }}
+  SPEECH_ENDPOINT: {{ .Values.speechEndpoint | quote }}
+  PROVIDER_CREDENTIALS_REF: {{ printf "%s/%s" .Values.secrets.provider.name .Values.secrets.provider.key | quote }}
+  MAX_UPLOAD_BYTES: {{ .Values.limits.maxUploadBytes | int | quote }}
+  MAX_REQUESTS: {{ .Values.limits.maxRequests | quote }}
+  MAX_CONCURRENT_CONVERSIONS: {{ .Values.limits.maxConcurrentConversions | quote }}
+  ARTIFACT_RETENTION_SECONDS: {{ .Values.limits.artifactRetentionSeconds | quote }}
+  MAX_PDF_PAGES: {{ .Values.limits.maxPdfPages | quote }}
+  OBJECT_STORAGE_ENDPOINT: {{ .Values.objectStorage.endpoint | quote }}
+  OBJECT_STORAGE_BUCKET: {{ .Values.objectStorage.bucket | quote }}
+  OBJECT_STORAGE_REGION: {{ .Values.objectStorage.region | quote }}
+  INTERNAL_API_URL: http://podpost-api:8000

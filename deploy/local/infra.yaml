@@ -1,0 +1,230 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: podpost-postgres
+spec:
+  selector:
+    app: podpost-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: podpost-postgres
+spec:
+  serviceName: podpost-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: podpost-postgres
+  template:
+    metadata:
+      labels:
+        app: podpost-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16.6-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: podpost
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            exec:
+              command: [sh, -c, "pg_isready -U \"$POSTGRES_USER\" -d podpost"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: podpost-rabbitmq
+spec:
+  selector:
+    app: podpost-rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: podpost-rabbitmq
+spec:
+  serviceName: podpost-rabbitmq
+  replicas: 1
+  selector:
+    matchLabels:
+      app: podpost-rabbitmq
+  template:
+    metadata:
+      labels:
+        app: podpost-rabbitmq
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.0.5-alpine
+          ports:
+            - containerPort: 5672
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: RABBITMQ_DEFAULT_USER
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: RABBITMQ_DEFAULT_PASS
+            - name: RABBITMQ_DEFAULT_VHOST
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: RABBITMQ_DEFAULT_VHOST
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: podpost-object-storage
+spec:
+  selector:
+    app: podpost-object-storage
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: podpost-object-storage
+spec:
+  serviceName: podpost-object-storage
+  replicas: 1
+  selector:
+    matchLabels:
+      app: podpost-object-storage
+  template:
+    metadata:
+      labels:
+        app: podpost-object-storage
+    spec:
+      containers:
+        - name: object-storage
+          image: rustfs/rustfs:latest
+          args: ["/data"]
+          ports:
+            - containerPort: 9000
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: OBJECT_STORAGE_ACCESS_KEY
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: OBJECT_STORAGE_SECRET_KEY
+            - name: RUSTFS_SSE_S3_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: RUSTFS_SSE_S3_MASTER_KEY
+            - name: RUSTFS_ADDRESS
+              value: ":9000"
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: podpost-object-store-init
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: amazon/aws-cli:2.33.0
+          command:
+            - aws
+            - s3api
+            - create-bucket
+            - --bucket
+            - podpost
+            - --endpoint-url
+            - http://podpost-object-storage:9000
+            - --region
+            - us-east-1
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: OBJECT_STORAGE_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: podpost-local-secrets
+                  key: OBJECT_STORAGE_SECRET_KEY
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: AWS_EC2_METADATA_DISABLED
+              value: "true"

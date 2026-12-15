@@ -1,0 +1,91 @@
+name: PR overview
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  attach-overview:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/github-script@v7
+        id: overview
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            const associated = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner, repo, commit_sha: run.head_sha
+            });
+            const pull = associated.data[0];
+            if (!pull) {
+              core.setOutput("has-pr", "false");
+              return;
+            }
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pull.number, per_page: 100
+            });
+            const paths = files.map(file => `- \`${file.filename}\` (${file.status})`);
+            const names = files.map(file => file.filename);
+            const areas = [
+              [names.some(path => path.startsWith("apps/web/")), "Frontend"],
+              [names.some(path => path.startsWith("services/api/")), "API"],
+              [names.some(path => path.startsWith("services/worker/")), "Worker"],
+              [names.some(path => path.startsWith("contracts/")), "Service contracts"],
+              [names.some(path => path.startsWith("deploy/")), "Deployment"],
+              [names.some(path => path.startsWith(".github/")), "Delivery automation"],
+              [names.some(path => !path.includes("/") || path.startsWith("specs/")), "Project documentation and specifications"]
+            ].filter(([changed]) => changed).map(([, area]) => area);
+            const risks = [];
+            if (names.some(path => path.startsWith("apps/web/"))) risks.push("Review accessible upload, live status, and completed-only download behavior.");
+            if (names.some(path => path.startsWith("services/"))) risks.push("Review conversion failure handling, privacy boundaries, and cleanup.");
+            if (names.some(path => path.startsWith("deploy/"))) risks.push("Review deployment values, readiness, isolation, and rollback behavior.");
+            if (names.some(path => path.startsWith("contracts/"))) risks.push("Review compatibility for API and worker consumers.");
+            if (!risks.length) risks.push("Confirm documentation and specification changes remain aligned with implementation.");
+            const verification = run.conclusion === "success" ? "PASS" : run.conclusion.toUpperCase();
+            const jobs = await github.rest.actions.listJobsForWorkflowRun({
+              owner, repo, run_id: run.id, per_page: 100
+            });
+            const checks = jobs.data.jobs.map(job =>
+              `- **${job.name}:** ${job.conclusion ?? job.status}`
+            );
+            const content = [
+              `# PR #${pull.number} — implementation overview`,
+              "",
+              `**CI verification:** ${verification} (run ${run.run_number})`,
+              `**Commit:** \`${run.head_sha.slice(0, 12)}\``,
+              "",
+              "## Affected areas",
+              ...(areas.length ? areas.map(area => `- ${area}`) : ["- No areas detected."]),
+              "",
+              "## Verification",
+              ...checks,
+              "",
+              "## Changed files",
+              ...(paths.length ? paths : ["- No changed files reported."]),
+              "",
+              "## Risks and operational notes",
+              ...risks.map(risk => `- ${risk}`),
+              "- Automated checks do not replace code review.",
+              ""
+            ].join("\n");
+            require("fs").writeFileSync("podpost-pr-overview.md", content);
+            core.summary.addRaw(content);
+            await core.summary.write();
+            core.setOutput("has-pr", "true");
+      - uses: actions/upload-artifact@v4
+        if: steps.overview.outputs.has-pr == 'true'
+        with:
+          name: podpost-pr-overview
+          path: podpost-pr-overview.md
+          if-no-files-found: error

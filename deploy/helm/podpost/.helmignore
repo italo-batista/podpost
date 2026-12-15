@@ -1,0 +1,10 @@
+.git/
+.DS_Store
+*.swp
+*.tmp
+*.bak
+*.orig
+*.rej
+*.pyc
+__pycache__/
+node_modules/

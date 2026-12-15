@@ -1,0 +1,1 @@
+"""RabbitMQ conversion-job consumer."""
