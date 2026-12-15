@@ -91,9 +91,15 @@ jobs:
         working-directory: services/api
       - run: helm lint deploy/helm/podpost
 
+  release-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/check-release-metadata.py
+
   containers:
     runs-on: ubuntu-latest
-    needs: [api, worker, web, contracts-and-deploy]
+    needs: [api, worker, web, contracts-and-deploy, release-metadata]
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f docker/api.Dockerfile -t podpost-api:ci .

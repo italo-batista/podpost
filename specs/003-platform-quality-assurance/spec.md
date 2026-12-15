@@ -18,8 +18,8 @@
   A: Combined thresholds: failure rate above 10% with at least 20 requests in 5 minutes, or at
   least 5 failures per provider in 5 minutes; require 2 minutes sustained and repeat no more
   often than every 30 minutes.
-- Q: How should developers start the local Prometheus and Grafana stack? → A: Deploy both in
-  the existing local Kubernetes environment.
+- Q: How should developers start the local Prometheus and Grafana stack? → A: Run it through
+  Docker Compose alongside the existing local Kubernetes application.
 - Q: How should integration tests prevent calls to paid external APIs while exercising the
   OpenAI adapter? → A: Intercept outbound provider HTTP with deterministic fakes and offline
   cassette replay; run one parameterized contract suite for each supported adapter. Any live
@@ -121,14 +121,15 @@ can apply consistent documentation, formatting, and linting practices before rel
 new operational capabilities maintainable across the v0.2.0 release and future changes.
 
 **Independent Test**: Review the v0.1.0 architecture overview against the running system and
-follow its transcription, provider, metrics, and alerting flows; run the documented formatting
-and lint scripts on changed code.
+follow its PDF-to-audio conversion, provider, metrics, and alerting flows; run the documented
+formatting and lint scripts on changed code.
 
 **Acceptance Scenarios**:
 
 1. **Given** a maintainer needs to understand the v0.1.0 system, **When** they read its release
-   architecture overview, **Then** it describes application components, transcription flow,
-   OpenAI integration, and the observability and alerting pipeline.
+   architecture overview, **Then** it describes application components, the PDF-to-audio
+   conversion flow, OpenAI-compatible provider integration, and the observability and alerting
+   pipeline.
 2. **Given** a new minor or major release is prepared, **When** release documentation is
    updated, **Then** the architecture overview can be updated for that release using the
    established documentation structure and required sections.
@@ -166,12 +167,13 @@ and lint scripts on changed code.
   with total request count, request duration, and failure measurements.
 - **FR-002**: Request and failure measurements MUST be segmented by provider, operation, and
   bounded status or error category, and MUST NOT include credentials or sensitive request data.
-- **FR-003**: The repository MUST provide reproducible Prometheus and Grafana services deployed
-  in the existing local Kubernetes environment, with automatically provisioned datasource
-  configuration and at least one dashboard for request throughput, error rate, and provider
-  health. A separate Docker Compose-only monitoring setup is out of scope.
-- **FR-004**: The system MUST provide version-controlled alert rules for configurable failure
-  counts or rates over a configurable time window, including duration and cooldown controls.
+- **FR-003**: The repository MUST provide a reproducible Docker Compose observability stack
+  containing Prometheus and Grafana, with automatically provisioned datasource configuration
+  and at least one dashboard for request throughput, error rate, and provider health.
+- **FR-004**: The system MUST provide version-controlled alert rules as code through Grafana
+  provisioning, with configurable failure counts or rates over a configurable time window,
+  including duration and cooldown controls. The stack MUST route alerts through Grafana Alerting
+  or Alertmanager.
   Defaults MUST alert when either the failure rate exceeds 10% with at least 20 requests in a
   5-minute window, or one provider has at least 5 failures in a 5-minute window. Either
   condition MUST remain true for 2 minutes before firing, and notifications for the same alert
@@ -187,11 +189,11 @@ and lint scripts on changed code.
   mitigation, escalation, recovery, and anti-noise behavior.
 - **FR-008**: The release documentation MUST include
   `docs/architecture/v0.1.0.md`, describing application components, data flows including
-  transcription, OpenAI integration, external dependencies, and the observability and alerting
-  topology.
-- **FR-009**: The architecture overview MUST establish a reusable structure, with required
-  sections, for the v0.2.0 release and subsequent minor or major releases, each with
-  release-specific content.
+  PDF text extraction and audio synthesis, OpenAI-compatible integration, supported providers,
+  external dependencies, and the observability and alerting topology.
+- **FR-009**: The repository MUST include a reusable architecture document template at
+  `docs/architecture/TEMPLATE.md`, with required sections for the v0.2.0 release and subsequent
+  minor or major releases; each release overview MUST contain version-specific content.
 - **FR-010**: Existing public interfaces, adapters, configuration schemas, and non-obvious
   domain logic MUST include current language-standard documentation.
 - **FR-011**: A separate integration suite MUST exercise real application wiring for
@@ -212,6 +214,9 @@ and lint scripts on changed code.
 - **FR-015**: The repository MUST define standard code-formatting and lint rules, provide
   scripts to run formatting and linting and to safely fix applicable violations, and enforce
   non-mutating formatting and lint checks in CI.
+- **FR-016**: Observability stack credentials, including Grafana administration and notification
+  credentials, MUST be supplied through environment variables and MUST NOT be committed or
+  embedded in provisioning files.
 
 ### Key Entities
 
@@ -237,8 +242,8 @@ and lint scripts on changed code.
 - **SC-001**: In integration scenarios, every completed application request increments the
   request total exactly once and records a duration; every failed scenario is represented in
   its expected provider, operation, and outcome category.
-- **SC-002**: The local monitoring stack starts from documented instructions and presents one
-  provisioned dashboard with request throughput, error rate, and provider health.
+- **SC-002**: The Docker Compose monitoring stack starts from documented instructions and
+  presents one provisioned dashboard with request throughput, error rate, and provider health.
 - **SC-003**: A simulated threshold-crossing failure produces an end-to-end notification, while
   below-threshold and cooldown scenarios produce no extra notification.
 - **SC-004**: Every supported provider adapter passes the shared contract suite; the OpenAI
@@ -255,7 +260,7 @@ and lint scripts on changed code.
 
 - The increment is a quality and operations retrofit for the existing PodPost v0.1.0
   application, with v0.2.0 as its next release target; it does not change the user-facing
-  transcription product flow.
+  PDF-to-audio conversion product flow.
 - Existing application components and provider contracts remain authoritative. The architecture
   overview documents the existing system plus the observability and alerting paths established
   by this increment.
@@ -264,9 +269,9 @@ and lint scripts on changed code.
   contract expectations; any recorded-response fixtures are sanitized and replayed offline.
 - Operators supply notification configuration and secrets privately through environment or
   secret-management facilities; repository examples contain placeholders only.
-- Local observability is for development and verification; ntfy.sh notification delivery
-  requires operator-configured environment values, and alert payloads contain no sensitive data.
-- The observability stack joins the existing local Kubernetes workflow; developers do not need a
-  separate Docker Compose runtime for monitoring.
+- The application continues to run in the existing local Kubernetes environment while the
+  observability stack runs through Docker Compose.
+- ntfy.sh notification delivery requires operator-configured environment values, and alert
+  payloads contain no sensitive data.
 - Formatting and linting scripts follow the repository's existing language and tooling
   conventions where available.
