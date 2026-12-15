@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://podpost.example/schemas/conversion-job.schema.json",
+  "title": "ConversionJob",
+  "description": "Versioned RabbitMQ work message. Contains references, never PDF bytes or extracted text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "conversion_id", "deployment_id", "source_object_ref", "config_version", "attempt"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "conversion_id": {"type": "string", "minLength": 32, "maxLength": 128},
+    "deployment_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "source_object_ref": {"type": "string", "minLength": 1, "maxLength": 512},
+    "config_version": {"type": "string", "minLength": 1, "maxLength": 128},
+    "attempt": {"type": "integer", "minimum": 1, "maximum": 3},
+    "trace_id": {"type": "string", "maxLength": 128}
+  }
+}

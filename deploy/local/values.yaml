@@ -1,0 +1,31 @@
+appEnvironment: development
+publicHost: podpost.local
+providerDisplayName: OpenAI-compatible speech provider
+privacyPolicyUrl: https://example.com/privacy
+speechProvider: openai-compatible
+speechModel: gpt-4o-mini-tts
+speechVoice: alloy
+speechEndpoint: https://api.openai.com/v1
+objectStorage:
+  endpoint: http://podpost-object-storage:9000
+  bucket: podpost
+  region: us-east-1
+gateway:
+  enabled: false
+secrets:
+  provider:
+    name: podpost-local-secrets
+    key: SPEECH_PROVIDER_API_KEY
+  database:
+    name: podpost-local-secrets
+    key: DATABASE_URL
+  broker:
+    name: podpost-local-secrets
+    key: BROKER_URL
+  objectStorage:
+    name: podpost-local-secrets
+    accessKey: OBJECT_STORAGE_ACCESS_KEY
+    secretKey: OBJECT_STORAGE_SECRET_KEY
+  workerToken:
+    name: podpost-local-secrets
+    key: WORKER_TOKEN

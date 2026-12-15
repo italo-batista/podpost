@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["publicHost", "privacyPolicyUrl", "speechProvider", "speechModel", "speechEndpoint", "objectStorage", "secrets"],
+  "properties": {
+    "publicHost": {"type": "string", "minLength": 1},
+    "providerDisplayName": {"type": "string", "minLength": 1},
+    "privacyPolicyUrl": {"type": "string", "format": "uri", "pattern": "^https://"},
+    "speechProvider": {"type": "string", "const": "openai-compatible"},
+    "speechModel": {"type": "string", "minLength": 1},
+    "speechEndpoint": {"type": "string", "format": "uri"},
+    "limits": {
+      "type": "object",
+      "properties": {
+        "maxUploadBytes": {"type": "integer", "minimum": 1},
+        "maxRequests": {"type": "integer", "minimum": 1},
+        "maxConcurrentConversions": {"type": "integer", "minimum": 1},
+        "artifactRetentionSeconds": {"type": "integer", "minimum": 1},
+        "maxPdfPages": {"type": "integer", "minimum": 1}
+      }
+    },
+    "objectStorage": {
+      "type": "object",
+      "required": ["endpoint", "bucket"],
+      "properties": {
+        "endpoint": {"type": "string", "minLength": 1},
+        "bucket": {"type": "string", "minLength": 1},
+        "prefix": {"type": "string", "minLength": 1}
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["provider", "database", "broker", "objectStorage", "workerToken"]
+    }
+  }
+}

@@ -1,0 +1,89 @@
+:root {
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-width: 320px;
+  background:
+    radial-gradient(
+      ellipse at 80% 0%,
+      rgba(201, 102, 70, 0.1),
+      transparent 34rem
+    ),
+    #f7f5ef;
+}
+
+.page-shell {
+  min-height: 100vh;
+  padding-top: clamp(1.5rem, 5vw, 3.5rem);
+  padding-bottom: 3rem;
+}
+
+.brand-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-mark {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  color: #fff;
+  border-radius: 0.65rem;
+  background: #234f46;
+  font-weight: 700;
+}
+
+.hero {
+  max-width: 42rem;
+  padding: clamp(3rem, 8vw, 6rem) 0 2.5rem;
+}
+
+.hero h1 {
+  margin: 0.45rem 0 0.75rem;
+  font-size: clamp(2.4rem, 8vw, 4.5rem);
+  line-height: 1.03;
+}
+
+.intro-copy {
+  max-width: 34rem;
+  font-size: 1.125rem;
+}
+
+.privacy-card,
+.status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(35, 79, 70, 0.12);
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+.dropzone {
+  padding: clamp(2rem, 7vw, 3rem) 1.25rem;
+  border: 1.5px dashed rgba(35, 79, 70, 0.4);
+  background-color: rgba(255, 255, 255, 0.68);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.dropzone-active {
+  border-color: #c96646;
+  background-color: rgba(201, 102, 70, 0.08);
+}
+
+.loading-state {
+  display: grid;
+  min-height: 50vh;
+  place-items: center;
+}
+
+footer {
+  padding-top: 2rem;
+  text-align: center;
+}

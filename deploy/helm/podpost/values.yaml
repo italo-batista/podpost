@@ -1,0 +1,85 @@
+images:
+  web:
+    repository: ghcr.io/italo-batista/podpost-web
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  api:
+    repository: ghcr.io/italo-batista/podpost-api
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  worker:
+    repository: ghcr.io/italo-batista/podpost-worker
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+
+publicHost: podpost.example.com
+providerDisplayName: Example voice provider
+privacyPolicyUrl: https://example.com/privacy
+textProvider: ""
+textModel: ""
+speechProvider: openai-compatible
+speechModel: speech-model
+speechVoice: alloy
+speechEndpoint: https://api.example.com/v1
+
+limits:
+  maxUploadBytes: 20971520
+  maxRequests: 60
+  maxConcurrentConversions: 4
+  artifactRetentionSeconds: 3600
+  maxPdfPages: 30
+
+objectStorage:
+  endpoint: https://s3.example.invalid
+  bucket: podpost
+  region: us-east-1
+
+secrets:
+  provider:
+    name: podpost-provider
+    key: api-key
+  database:
+    name: podpost-database
+    key: url
+  broker:
+    name: podpost-broker
+    key: url
+  objectStorage:
+    name: podpost-object-storage
+    accessKey: access-key
+    secretKey: secret-key
+  workerToken:
+    name: podpost-worker
+    key: token
+
+externalSecrets:
+  enabled: false
+  secretStore:
+    kind: ClusterSecretStore
+    name: external-secrets
+  remoteKeys: {}
+
+gateway:
+  enabled: true
+  className: default
+  name: podpost-gateway
+  httpsListener: https
+  certificateSecretName: podpost-tls
+
+resources:
+  api:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  worker:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "2", memory: 2Gi }
+  web:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { cpu: 250m, memory: 128Mi }
+
+replicas:
+  api: 1
+  worker: 1
+  web: 1
+
+appEnvironment: production
