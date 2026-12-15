@@ -3,11 +3,17 @@ from __future__ import annotations
 import httpx
 
 from app.config import WorkerSettings
+from app.providers.deepgram import synthesize_deepgram
 
 
 async def synthesize_speech(
     client: httpx.AsyncClient, settings: WorkerSettings, text: str
 ) -> bytes:
+    if settings.speech_provider == "deepgram":
+        return await synthesize_deepgram(client, settings, text)
+    if settings.speech_provider != "openai-compatible":
+        raise ValueError("Unsupported speech provider")
+
     endpoint = settings.speech_endpoint.rstrip("/") + "/audio/speech"
     response = await client.post(
         endpoint,

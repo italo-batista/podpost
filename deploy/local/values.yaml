@@ -3,6 +3,7 @@ publicHost: podpost.local
 providerDisplayName: OpenAI-compatible speech provider
 privacyPolicyUrl: https://example.com/privacy
 speechProvider: openai-compatible
+# For Deepgram, use a supported Deepgram model and endpoint; keep text settings empty.
 speechModel: gpt-4o-mini-tts
 speechVoice: alloy
 speechEndpoint: https://api.openai.com/v1

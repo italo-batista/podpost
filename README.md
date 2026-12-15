@@ -11,7 +11,8 @@ is configured independently; no provider credentials belong in the repository.
 - Node.js 24+
 - `kind`, `kubectl`, Helm, and a Kubernetes Gateway API controller
 - PostgreSQL, RabbitMQ, and private S3-compatible object storage
-- A supported OpenAI-compatible speech provider and optional text provider
+- OpenAI-compatible or Deepgram speech synthesis; optional text preparation
+  requires the OpenAI-compatible provider
 
 The application is designed for Kubernetes, including local development. Copy
 `.env.example` to a private, ignored `.env` file and supply the deployment's
@@ -46,10 +47,14 @@ deployment and are documented in the local deployment guide.
 
 ## Configuration and operations
 
-Each release requires a public hostname, privacy-policy URL, provider/model
-selection, bounded upload/request/concurrency limits, provider credentials,
-database, broker, and private object-storage scope. Readiness fails closed if a
-required setting or dependency is unavailable. The chart provisions the
+Each release requires a public hostname, privacy-policy URL, deployment-level
+speech provider/model selection, bounded upload/request/concurrency limits,
+provider credentials, database, broker, and private object-storage scope.
+Operators may choose `openai-compatible` or `deepgram`; all conversions in
+that release use the selected provider. Deepgram uses its configured model for
+voice selection and cannot be combined with optional text preparation. The
+configured public provider label is shown before upload. Readiness fails closed
+if a required setting or dependency is unavailable. The chart provisions the
 application namespace and references externally managed infrastructure and
 secrets.
 

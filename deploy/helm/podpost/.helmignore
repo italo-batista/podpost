@@ -8,3 +8,8 @@
 *.pyc
 __pycache__/
 node_modules/
+.env*
+secrets/
+*.secret.yaml
+*.key
+*.crt

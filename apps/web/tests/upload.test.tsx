@@ -44,6 +44,8 @@ describe("PodPost upload requirements", () => {
       />,
     );
     expect(screen.getByText(/Voz Exemplo/)).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Consulte a política de privacidade" }),
     ).toHaveAttribute("href", "https://example.com/privacy");

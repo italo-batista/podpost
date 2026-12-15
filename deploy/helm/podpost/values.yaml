@@ -17,6 +17,7 @@ providerDisplayName: Example voice provider
 privacyPolicyUrl: https://example.com/privacy
 textProvider: ""
 textModel: ""
+# Selected by the deployment operator; users cannot override this provider.
 speechProvider: openai-compatible
 speechModel: speech-model
 speechVoice: alloy
