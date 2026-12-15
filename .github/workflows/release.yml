@@ -9,7 +9,12 @@ permissions:
   packages: write
 
 jobs:
+  quality-gate:
+    uses: ./.github/workflows/ci.yml
+
   verify-and-publish:
+    needs: quality-gate
+    if: needs.quality-gate.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

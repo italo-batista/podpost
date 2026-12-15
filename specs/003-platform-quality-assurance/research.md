@@ -24,10 +24,11 @@
 - At initial inspection the root `VERSION` and changelog declared `0.2.0`, while Python package
   metadata, web package metadata, Helm chart metadata, and default image tags still declared
   `0.1.0`. The release workflow only checked the root version and changelog, and it publishes
-  images with `v`-prefixed tags. This fix makes root `VERSION` canonical, aligns deployable
-  package/chart metadata to `0.2.0`, aligns Helm image tags to `v0.2.0`, and adds a shared
-  validator to CI and tagged releases. The OpenAPI document's `1.0.0` is an API contract version
-  and remains independently versioned.
+  images with `v`-prefixed tags. That discrepancy was resolved by making root `VERSION`
+  canonical, aligning deployable package/chart metadata to `0.2.0`, aligning Helm image tags to
+  `v0.2.0`, and adding a shared validator to CI and tagged releases. The OpenAPI document's
+  `1.0.0` is an API contract version and remains independently versioned. The current feature
+  targets the next release, v0.3.0.
 
 ## Decisions
 
@@ -35,14 +36,19 @@
 
 **Decision**: Use the official `prometheus-client` package in both Python services. Define
 service-local registries, counters, and histograms; instrument API request completion in
-FastAPI middleware and provider operations at the worker boundary. Serve API metrics at an
-internal `/metrics` route and add `/metrics` handling to the worker's existing port-8001 health
-listener.
+FastAPI middleware, SQL statements using SQLAlchemy engine events, and broker/object-storage/
+provider operations at their owning adapter boundaries. Instrument accepted conversion
+lifecycles at the first terminal API callback, using the persisted creation timestamp for
+end-to-end duration. Serve API metrics at an internal `/metrics` route and add `/metrics`
+handling to the worker's existing port-8001 health listener.
 
 **Rationale**: This is the idiomatic Python Prometheus client, works with the existing async
-services, and supports custom provider/operation/error labels that generic HTTP instrumentation
-does not supply. It requires no change to the API's existing route contracts or worker job
-schema.
+services, and supports bounded service/integration/provider/operation/error labels that generic
+HTTP instrumentation does not supply. SQLAlchemy events cover ORM calls made throughout the API
+without duplicating instrumentation at each route. Adapter-boundary timing captures broker and
+object-storage calls where the application owns them. Emitting conversion measurements only on
+the first terminal transition prevents duplicate callbacks from inflating results. The
+instrumentation requires no change to the API's existing route contracts or worker job schema.
 
 **Alternatives considered**:
 
@@ -56,11 +62,12 @@ schema.
 
 ### Metric Semantics and Privacy
 
-**Decision**: Use a request counter and duration histogram for HTTP requests and provider calls,
-plus a provider failure counter. Label only stable dimensions: service, configured provider,
-operation, method/route template where applicable, bounded status/outcome category, and bounded
-error type. Do not label by raw URL, conversion ID, user data, exception text, filename, or
-provider response.
+**Decision**: Use request counters and duration histograms for API HTTP requests and all external
+integration calls, plus failure counters and a conversion lifecycle counter/duration histogram.
+Label only stable dimensions: service, integration, configured provider, operation, method/route
+template where applicable, bounded status/outcome category, and bounded error type. Do not label
+by raw URL, SQL, message contents, object keys, conversion ID, user data, exception text,
+filename, or provider response.
 
 **Rationale**: Prometheus counters model monotonic totals and histograms model distributions.
 Static label vocabularies prevent unbounded time-series growth and avoid leaking request data.
@@ -71,8 +78,8 @@ traffic.
 
 - Using raw path parameters or exception messages as labels: rejected for high cardinality and
   privacy risk.
-- Counting only API HTTP status: rejected because queued provider failures occur asynchronously
-  in the worker and must be observable independently.
+- Counting only API HTTP status: rejected because queued provider, database, broker, and storage
+  failures occur at distinct boundaries and must be observable independently.
 
 ### Local Observability Stack and Alerting
 
@@ -94,10 +101,12 @@ configuration. Built-in Grafana Alerting avoids another container and provides r
 Docker Desktop provides a host alias for container-to-host access; the port-forward bridge keeps
 Prometheus outside the kind network without publishing metrics publicly.
 
-Alert defaults are the clarified combined rule: provider failure rate above 10% with at least
-20 provider requests in 5 minutes, or at least 5 failures for one provider in 5 minutes; require
-2 minutes pending and repeat no more frequently than every 30 minutes. Use configurable
-provisioned rule values and a runbook.
+Alert defaults are the clarified combined rule generalized to all critical signals: an API or
+integration failure rate above 10% with at least 20 operations in 5 minutes, or at least 5
+failures for one integration/provider operation in 5 minutes; require 2 minutes pending and
+repeat no more frequently than every 30 minutes. Apply the same absolute threshold to terminal
+conversion failures. Use configurable provisioned rule values and runbooks for API, dependency,
+and provider symptoms.
 
 **Alternatives considered**:
 
@@ -117,8 +126,10 @@ provisioned rule values and a runbook.
 pytest `integration` marker, and `scripts/test-integration.sh` as the one local/CI command.
 Exercise API routing with FastAPI TestClient and actual worker conversion/provider wiring with
 HTTPX MockTransport at the outbound HTTP boundary. Parameterize one provider contract over each
-supported adapter and use fakes for RabbitMQ, storage, and worker callbacks. Any recorded
-fixtures are sanitized, offline-only, and never refreshed by CI or the default command.
+supported adapter and use isolated fakes or ephemeral services for PostgreSQL, RabbitMQ,
+object storage, and worker callbacks. Assert success/failure metric deltas at each boundary and
+exactly one conversion terminal measurement. Any recorded fixtures are sanitized, offline-only,
+and never refreshed by CI or the default command.
 
 **Rationale**: The repository already uses HTTPX MockTransport and fakes in provider and pipeline
 tests. This preserves realistic request construction/serialization while making accidental
@@ -140,16 +151,18 @@ exclude the integration marker so test suites remain distinct.
 
 ### Documentation and Code Standards
 
-**Decision**: Add `docs/architecture/v0.1.0.md` and a reusable
-`docs/architecture/TEMPLATE.md` for v0.2.0 and later. Describe the actual PDF-to-audio flow,
-including PDF text extraction, optional OpenAI-compatible text preparation, OpenAI-compatible
-or Deepgram speech synthesis, internal callbacks, and the observability topology. Use Mermaid
-for the component and request-flow diagrams.
+**Decision**: Preserve historically accurate `docs/architecture/v0.1.0.md` and
+`docs/architecture/v0.2.0.md`, finalize `docs/architecture/v0.3.0.md` against the implemented
+release, and retain a reusable `docs/architecture/TEMPLATE.md` for later releases. The v0.1.0
+document describes only the initial OpenAI-compatible architecture; Deepgram belongs to v0.2.0.
+The v0.3.0 document describes the PDF-to-audio flow, dependency and conversion metrics,
+alerting, integrations, and release gates. Use Mermaid where it improves comprehension.
 
 Use PEP 257-compatible docstrings for public Python functions, classes, adapters, settings, and
-non-obvious business logic. Use TSDoc for exported TypeScript contracts when documentation is
-needed. Comments explain rationale and constraints rather than restating code. Keep existing
-Ruff/Prettier/ESLint checks; add root scripts for format and safe lint fixes.
+non-obvious business logic. Add TSDoc to applicable exported TypeScript interfaces, API client
+functions, and configuration contracts. Comments explain rationale and constraints rather than
+restating code. Keep existing Ruff/Prettier/ESLint checks; add root scripts for format and safe
+lint fixes.
 
 **Rationale**: The repository is a multi-service Python application with a React/TypeScript
 frontend. The requested “transcription” flow does not exist in this codebase; architecture

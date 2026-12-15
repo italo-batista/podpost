@@ -21,6 +21,10 @@
 - [x] Edge cases are identified
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
+- [x] Release target aligns with the current 0.2.0 baseline and 0.3.0 target
+- [x] Historical v0.1.0/v0.2.0 architecture scope is distinct from v0.3.0 additions
+- [x] Metrics and alerts cover API routes, external dependencies, providers, and conversion lifecycle
+- [x] Public Python and TypeScript documentation requirements are both covered
 
 ## Feature Readiness
 
@@ -31,8 +35,8 @@
 
 ## Notes
 
-- The user explicitly requires Prometheus-compatible metrics, Grafana, `/metrics`, an OpenAI
-  adapter, and CI/integration details. Those mandated terms are retained as acceptance
-  constraints; the specification avoids choosing additional implementation details.
-- Scope is limited to the requested platform quality foundation and its v0.1.0/v0.2.0 release
-  documentation baseline; the application implementation itself is not part of this spec task.
+- The specification retains user-mandated Prometheus, Grafana, `/metrics`, provider, integration,
+  and CI constraints. Additional metric and alert scope follows the constitution's mandatory
+  coverage of external integrations and core workflows.
+- The feature targets v0.3.0 from the current v0.2.0 baseline. The v0.1.0 and v0.2.0 architecture
+  overviews remain historical; the v0.3.0 overview is finalized against the implementation.
