@@ -120,9 +120,57 @@ selecionado e recrie o Secret com o comando da etapa 3. Para
 mais comandos de diagnóstico, testes e detalhes do chart, consulte
 [`deploy/local/README.md`](deploy/local/README.md).
 
-## 5. Parar todos os serviços locais
+## 5. Observabilidade (opcional)
 
-Na raiz do repositório, execute:
+O `start-local.sh` sobe apenas a aplicação. Para coletar métricas e ver
+dashboards, suba também o Prometheus e o Grafana. O PodPost precisa estar
+rodando antes (etapa 3), pois o script falha se o namespace `podpost-local`
+não existir.
+
+Crie o arquivo `.env.observability` a partir do bloco "Local observability" do
+`.env.example`:
+
+```bash
+sed -n '/Local observability/,$p' .env.example | grep -v '^# ---' > .env.observability
+open -e .env.observability
+```
+
+Defina `GRAFANA_ADMIN_PASSWORD`. Preencha `NTFY_TOPIC` e `NTFY_TOKEN` apenas
+se quiser receber notificações de alerta pelo ntfy. `.env.observability` é
+ignorado pelo Git; não faça commit dele.
+
+Inicie a observabilidade:
+
+```bash
+./scripts/observability-up.sh
+```
+
+O script faz port-forward das métricas da API (porta 18000) e do worker
+(porta 18001) e inicia Prometheus e Grafana via Docker Compose:
+
+- Prometheus: <http://127.0.0.1:9090/targets>
+- Grafana: <http://127.0.0.1:3000>, dashboard "PodPost overview"
+
+Para testar o fluxo de alertas sem credenciais nem serviços externos (leva
+cerca de 6 a 8 minutos):
+
+```bash
+./scripts/test-alert.sh
+```
+
+Para parar a observabilidade:
+
+```bash
+./scripts/observability-down.sh
+```
+
+Use `./scripts/observability-down.sh --volumes` para também apagar os dados do
+Prometheus e o estado do Grafana.
+
+## 6. Parar todos os serviços locais
+
+Se a observabilidade estiver rodando, pare-a primeiro (etapa 5). Depois, na
+raiz do repositório, execute:
 
 ```bash
 ./scripts/stop-local.sh
