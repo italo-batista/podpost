@@ -4,12 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "podpost-worker"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.12"
 dependencies = [
   "aio-pika>=9.4,<10",
   "aioboto3>=13.3,<16",
   "httpx>=0.28,<1",
+  "prometheus-client>=0.21,<1",
   "pydantic-settings>=2.6,<3",
   "pypdf>=5.1,<7",
 ]
@@ -24,6 +25,9 @@ include = ["app*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+  "integration: isolated wiring tests across API/worker boundaries; never call paid providers",
+]
 
 [tool.ruff]
 line-length = 100

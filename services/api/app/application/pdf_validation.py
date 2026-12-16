@@ -1,3 +1,5 @@
+"""Upload-time PDF checks performed before a conversion is accepted."""
+
 from __future__ import annotations
 
 import io
@@ -7,6 +9,8 @@ from pypdf.errors import PdfReadError
 
 
 class UploadValidationError(ValueError):
+    """A rejected upload with its public problem code and HTTP status."""
+
     def __init__(self, code: str, message: str, status_code: int):
         super().__init__(message)
         self.code = code
@@ -14,6 +18,10 @@ class UploadValidationError(ValueError):
 
 
 def validate_upload_pdf(content: bytes, max_pages: int) -> None:
+    """Require an unencrypted PDF within the page limit that has selectable text.
+
+    Raises :class:`UploadValidationError`; parser errors are reported as ``unsupported_pdf``.
+    """
     if not content.startswith(b"%PDF-"):
         raise UploadValidationError(
             "unsupported_pdf", "Envie um arquivo PDF válido e sem senha.", 415

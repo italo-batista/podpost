@@ -8,6 +8,11 @@ from app.config import WorkerSettings
 async def synthesize_deepgram(
     client: httpx.AsyncClient, settings: WorkerSettings, text: str
 ) -> bytes:
+    """Synthesize one chunk with Deepgram, which uses ``Token`` rather than bearer auth.
+
+    Raises ``httpx.HTTPStatusError`` for non-2xx responses and ``ValueError`` when the body
+    is empty or not ``audio/mpeg``. Metrics are recorded by the caller's dispatch boundary.
+    """
     response = await client.post(
         settings.speech_endpoint.rstrip("/") + "/speak",
         params={"model": settings.speech_model},

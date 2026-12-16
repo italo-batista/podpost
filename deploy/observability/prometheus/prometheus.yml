@@ -1,0 +1,27 @@
+# Scrapes the PodPost API and worker through the loopback port-forwards created by
+# scripts/observability-up.sh. Each target is one pod; services run a single process per
+# container, so no multiprocess aggregation is needed.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+# Alert rules are evaluated by Grafana (deploy/observability/grafana/provisioning/alerting).
+# Optional Prometheus recording rules placed in rules/ are loaded automatically.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  - job_name: podpost-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:18000"]
+        labels:
+          app: podpost
+
+  - job_name: podpost-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:18001"]
+        labels:
+          app: podpost

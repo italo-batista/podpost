@@ -1,0 +1,11 @@
+{
+  "id": "chatcmpl-fixture",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "message": {"role": "assistant", "content": "Prepared narration for the fixture chunk."},
+      "finish_reason": "stop"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+"""PDF compatibility checks and text chunking for synthesis."""
+
 from __future__ import annotations
 
 import io
@@ -8,6 +10,8 @@ from pypdf.errors import PdfReadError
 
 
 class PdfCompatibilityError(ValueError):
+    """An incompatible PDF, carrying the safe failure code reported to the API."""
+
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
@@ -15,11 +19,14 @@ class PdfCompatibilityError(ValueError):
 
 @dataclass(frozen=True)
 class PdfInfo:
+    """Page count and extractable character count of a validated PDF."""
+
     pages: int
     text_characters: int
 
 
 def validate_pdf(content: bytes, max_pages: int = 30) -> PdfInfo:
+    """Repeat the API's upload checks; the worker does not trust queued input."""
     if not content.startswith(b"%PDF-"):
         raise PdfCompatibilityError("unsupported_pdf", "The uploaded file is not a PDF.")
     try:
@@ -50,6 +57,11 @@ def validate_pdf(content: bytes, max_pages: int = 30) -> PdfInfo:
 
 
 def extract_text_chunks(content: bytes, max_pages: int = 30, chunk_size: int = 4000) -> list[str]:
+    """Split page text into chunks of at most ``chunk_size`` characters.
+
+    Pages are kept together when they fit, so each provider request stays within typical
+    input limits while preserving reading order.
+    """
     validate_pdf(content, max_pages=max_pages)
     reader = PdfReader(io.BytesIO(content), strict=True)
     chunks: list[str] = []

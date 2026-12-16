@@ -1,3 +1,9 @@
+"""Public conversion API: upload, status, SSE progress, and audio download.
+
+Conversion IDs are unguessable capabilities; possession of an ID grants access to that
+conversion within the current deployment.
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -75,6 +81,7 @@ def _public_conversion(record: ConversionRecord) -> dict:
 async def _expire_if_needed(
     record: ConversionRecord, session: AsyncSession, storage: ObjectStorage, logger
 ) -> bool:
+    """Expire a past-retention conversion and delete its artifacts; return whether it expired."""
     expires_at = record.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
@@ -117,6 +124,11 @@ async def create_conversion(
     file: UploadFile,
     session: AsyncSession = Depends(get_session),
 ):
+    """Validate and accept a PDF, store it, and queue a conversion job.
+
+    Limits and PDF checks run before anything is stored. If storage, persistence, or
+    queueing fails, the source object is removed and 503 is returned.
+    """
     settings: Settings = request.app.state.settings
     if settings.validation_errors():
         raise ApiProblem(
@@ -213,6 +225,7 @@ async def get_conversion(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    """Return the public conversion snapshot, expiring it first if past retention."""
     record = await _load_conversion(conversion_id, session, request)
     return _public_conversion(record)
 
@@ -223,6 +236,7 @@ async def stream_conversion_events(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    """Stream conversion snapshots as SSE until a terminal state is reached."""
     record = await _load_conversion(conversion_id, session, request)
     initial = _public_conversion(record)
 
@@ -263,6 +277,7 @@ async def download_audio(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    """Return the completed MP3 as an attachment."""
     record = await _load_conversion(conversion_id, session, request)
     if not can_download(ConversionState(record.state)) or not record.audio_object_ref:
         raise ApiProblem(

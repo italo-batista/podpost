@@ -1,14 +1,23 @@
+"""Conversion job processing: PDF text extraction, provider synthesis, and result reporting.
+
+Provider and storage attempts are measured at their adapter boundaries
+(:mod:`app.providers`, :mod:`app.integrations`); this module owns retries and maps failures
+to the safe failure codes reported to the API.
+"""
+
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import logging
 
-import aioboto3
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.config import WorkerSettings
+from app.integrations import delete_object as _delete_object
+from app.integrations import download_object as _download_source
+from app.integrations import upload_audio as _upload_audio
 from app.pipeline.pdf_validation import PdfCompatibilityError, extract_text_chunks
 from app.providers.speech_provider import synthesize_speech
 from app.providers.text_provider import prepare_text
@@ -17,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 
 class ConversionJob(BaseModel):
+    """Job message contract (``contracts/conversion-job.schema.json``)."""
+
     model_config = ConfigDict(extra="forbid")
 
     schema_version: int = Field(ge=1, le=1)
@@ -29,6 +40,8 @@ class ConversionJob(BaseModel):
 
 
 class ConversionFailure(Exception):
+    """A processing failure carrying the safe failure code to report to the API."""
+
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
@@ -53,6 +66,7 @@ def _validate_job(job: dict, settings: WorkerSettings) -> None:
 
 
 async def _report(settings: WorkerSettings, conversion_id: str, action: str, body: dict) -> None:
+    """Send an authenticated progress/complete/fail callback to the internal API."""
     async with httpx.AsyncClient(
         base_url=settings.internal_api_url.rstrip("/"),
         headers={"Authorization": f"Bearer {settings.worker_token}"},
@@ -64,51 +78,13 @@ async def _report(settings: WorkerSettings, conversion_id: str, action: str, bod
         response.raise_for_status()
 
 
-async def _download_source(settings: WorkerSettings, key: str) -> bytes:
-    session = aioboto3.Session()
-    async with session.client(
-        "s3",
-        endpoint_url=settings.object_storage_endpoint,
-        region_name=settings.object_storage_region,
-        aws_access_key_id=settings.object_storage_access_key,
-        aws_secret_access_key=settings.object_storage_secret_key,
-    ) as client:
-        result = await client.get_object(Bucket=settings.object_storage_bucket, Key=key)
-        return await result["Body"].read()
-
-
-async def _upload_audio(settings: WorkerSettings, key: str, audio: bytes) -> None:
-    session = aioboto3.Session()
-    async with session.client(
-        "s3",
-        endpoint_url=settings.object_storage_endpoint,
-        region_name=settings.object_storage_region,
-        aws_access_key_id=settings.object_storage_access_key,
-        aws_secret_access_key=settings.object_storage_secret_key,
-    ) as client:
-        await client.put_object(
-            Bucket=settings.object_storage_bucket,
-            Key=key,
-            Body=audio,
-            ContentType="audio/mpeg",
-            ServerSideEncryption="AES256",
-            Metadata={"sha256": hashlib.sha256(audio).hexdigest()},
-        )
-
-
-async def _delete_object(settings: WorkerSettings, key: str) -> None:
-    session = aioboto3.Session()
-    async with session.client(
-        "s3",
-        endpoint_url=settings.object_storage_endpoint,
-        region_name=settings.object_storage_region,
-        aws_access_key_id=settings.object_storage_access_key,
-        aws_secret_access_key=settings.object_storage_secret_key,
-    ) as client:
-        await client.delete_object(Bucket=settings.object_storage_bucket, Key=key)
-
-
 async def convert_job(settings: WorkerSettings, job: dict) -> None:
+    """Process one job end to end and report exactly one terminal callback.
+
+    Audio is uploaded only after every chunk is synthesized, so a failed conversion never
+    publishes partial audio. Raises ``ConversionFailure`` without reporting when the job
+    itself is invalid for this deployment or configuration.
+    """
     _validate_job(job, settings)
     conversion_id = job["conversion_id"]
     audio_key = f"{settings.deployment_id}/{conversion_id}/podpost_audio"
@@ -184,6 +160,11 @@ async def _delete_if_present(settings: WorkerSettings, key: str) -> None:
 async def _synthesize_chunk(
     client: httpx.AsyncClient, settings: WorkerSettings, text: str
 ) -> bytes:
+    """Prepare and synthesize one chunk, retrying 5xx and transport errors with backoff.
+
+    Client errors (4xx) and invalid responses are not retried. Each attempt is recorded
+    separately by the provider adapters.
+    """
     for attempt in range(settings.max_attempts):
         try:
             prepared = await prepare_text(client, settings, text)

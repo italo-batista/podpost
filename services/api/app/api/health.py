@@ -1,3 +1,5 @@
+"""Kubernetes liveness and readiness probes."""
+
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
 
@@ -6,11 +8,13 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health/live")
 async def liveness():
+    """Report that the process is running; never checks dependencies."""
     return {"status": "alive"}
 
 
 @router.get("/health/ready")
 async def readiness(request: Request, response: Response):
+    """Report ready only when configuration is valid and all dependencies respond."""
     settings = request.app.state.settings
     errors = settings.validation_errors()
     if errors:
@@ -20,8 +24,7 @@ async def readiness(request: Request, response: Response):
         async with request.app.state.sessions() as session:
             await session.execute(text("SELECT 1"))
         await request.app.state.broker.check()
-        async with request.app.state.storage._client() as client:
-            await client.head_bucket(Bucket=settings.object_storage_bucket)
+        await request.app.state.storage.check()
     except Exception as error:
         request.app.state.logger.warning(
             "Readiness dependency check failed: %s", type(error).__name__
