@@ -1,3 +1,5 @@
+"""API configuration loaded from environment variables."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,6 +13,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Environment-driven API settings; secrets are excluded from ``repr``.
+
+    Invalid or incomplete configuration does not stop the process. It is reported through
+    readiness and causes public endpoints to return ``configuration_unavailable``.
+    """
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
     app_environment: str = "production"
@@ -40,6 +48,7 @@ class Settings(BaseSettings):
     max_pdf_pages: int = 30
 
     def validation_errors(self) -> list[str]:
+        """Return human-readable configuration problems; an empty list means valid."""
         required = {
             "PUBLIC_HOST": self.public_host,
             "PROVIDER_DISPLAY_NAME": self.provider_display_name,
@@ -103,6 +112,11 @@ class Settings(BaseSettings):
         return errors
 
     def config_version(self) -> str:
+        """Hash the provider-affecting settings that are stamped on each queued job.
+
+        Must match the worker's computation so jobs queued under a different configuration
+        are rejected by the worker.
+        """
         snapshot = {
             "deployment_id": self.deployment_id,
             "text_provider": self.text_provider,
@@ -116,6 +130,7 @@ class Settings(BaseSettings):
         return hashlib.sha256(encoded).hexdigest()[:32]
 
     def public_configuration(self) -> dict[str, object]:
+        """Return the browser-safe configuration: upload limit, provider labels, privacy URL."""
         labels = [self.provider_display_name] if self.provider_display_name else []
         if self.text_provider and self.text_provider != self.speech_provider:
             labels.insert(0, self.text_provider)
@@ -128,4 +143,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the process-wide cached settings."""
     return Settings()

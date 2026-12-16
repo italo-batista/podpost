@@ -1,3 +1,10 @@
+"""Authenticated worker callbacks that drive conversion state transitions.
+
+The API is the single owner of conversion state. Callbacks are idempotent: a repeated
+completion with the same artifact, or a repeated failure, succeeds without changing state
+or re-recording conversion metrics.
+"""
+
 from __future__ import annotations
 
 import secrets
@@ -11,15 +18,20 @@ from app.adapters.database import ConversionRecord, get_conversion, get_session
 from app.adapters.object_storage import ObjectStorage
 from app.api.errors import ApiProblem
 from app.domain.conversion import ConversionState, transition
+from app.observability import record_conversion_terminal
 
 router = APIRouter(prefix="/internal/v1/conversions", tags=["internal"])
 
 
 class StrictModel(BaseModel):
+    """Base for callback bodies; unknown fields are rejected."""
+
     model_config = ConfigDict(extra="forbid")
 
 
 class ProgressUpdate(StrictModel):
+    """Progress report; ``progress_percent`` must not decrease."""
+
     stage: str = Field(
         pattern="^(validating_pdf|extracting_text|preparing_audio|synthesizing_audio)$",
         max_length=64,
@@ -28,6 +40,8 @@ class ProgressUpdate(StrictModel):
 
 
 class CompletedArtifact(StrictModel):
+    """Completed MP3 reference, verified against stored object metadata before acceptance."""
+
     object_ref: str = Field(min_length=1, max_length=512)
     media_type: str = Field(pattern="^audio/mpeg$")
     size_bytes: int = Field(gt=0)
@@ -35,12 +49,15 @@ class CompletedArtifact(StrictModel):
 
 
 class FailureReport(StrictModel):
+    """Terminal failure using one of the safe, user-facing failure codes."""
+
     code: str = Field(
         pattern="^(unsupported_pdf|no_extractable_text|provider_unavailable|provider_rejected_request|synthesis_failed|processing_timeout)$"
     )
 
 
 async def authorize_worker(request: Request, authorization: str | None = Header(default=None)):
+    """Require the shared worker bearer token, compared in constant time."""
     token = request.app.state.settings.worker_token
     supplied = (
         authorization.removeprefix("Bearer ").strip()
@@ -128,6 +145,7 @@ async def complete_conversion(
     record.checksum = artifact.checksum
     record.updated_at = datetime.now(UTC)
     await session.commit()
+    record_conversion_terminal(record.created_at, request.app.state.settings.speech_provider)
     try:
         await storage.delete(record.source_object_ref)
     except Exception:
@@ -154,6 +172,9 @@ async def fail_conversion(
     record.progress_stage = "failed"
     record.updated_at = datetime.now(UTC)
     await session.commit()
+    record_conversion_terminal(
+        record.created_at, request.app.state.settings.speech_provider, failure.code
+    )
     storage: ObjectStorage = request.app.state.storage
     for key in (record.source_object_ref, record.audio_object_ref):
         if key:

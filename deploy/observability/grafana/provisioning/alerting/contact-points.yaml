@@ -1,0 +1,19 @@
+# ntfy.sh webhook contact point. The topic and token come from the Grafana container
+# environment (NTFY_BASE_URL, NTFY_TOPIC, NTFY_TOKEN); no secret is stored in this file.
+# The token is sent with Grafana's protected webhook authorization setting rather than in
+# the URL. The query string asks ntfy to render the alert title and message from Grafana's
+# JSON payload; the payload carries labels, summary, and runbook link only.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: podpost-ntfy
+    receivers:
+      - uid: podpost-ntfy-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: "${NTFY_BASE_URL}/${NTFY_TOPIC}?tpl=1&t=%7B%7B.title%7D%7D&m=%7B%7B.message%7D%7D"
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: "${NTFY_TOKEN}"

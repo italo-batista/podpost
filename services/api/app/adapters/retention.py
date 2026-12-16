@@ -1,3 +1,5 @@
+"""Background expiry of conversions and their temporary artifacts."""
+
 from __future__ import annotations
 
 import asyncio
@@ -11,6 +13,7 @@ from app.domain.conversion import ConversionState, transition
 
 
 async def cleanup_expired(sessions, storage, logger: logging.Logger) -> int:
+    """Expire up to 100 past-retention conversions, deleting their objects; return the count."""
     async with sessions() as session:
         result = await session.execute(
             select(ConversionRecord)
@@ -38,6 +41,7 @@ async def cleanup_expired(sessions, storage, logger: logging.Logger) -> int:
 
 
 async def retention_loop(sessions, storage, logger: logging.Logger) -> None:
+    """Run :func:`cleanup_expired` every minute until cancelled, logging sweep failures."""
     while True:
         try:
             await cleanup_expired(sessions, storage, logger)

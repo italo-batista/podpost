@@ -1,0 +1,197 @@
+# Grafana-managed alert rules for PodPost (data-model.md "Alert Policy").
+#
+# Defaults, adjustable here:
+#   rate condition      failures / attempts > 0.10 with >= 20 attempts in 5m (API and integrations)
+#   absolute condition  >= 5 failures in 5m for one route / operation / conversion workflow
+#   pending duration    2m (`for`)   evaluation interval 1m
+#   repeat interval     30m (policies.yaml)
+# Each query returns only the series currently breaching; the threshold expression fires on
+# any returned series. `$$` escapes Grafana's provisioning environment interpolation.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: podpost-failures
+    folder: PodPost
+    interval: 1m
+    rules:
+      - uid: podpost-api-5xx
+        title: PodPost API 5xx failures
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: podpost-prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                (
+                  (sum by (service, operation, method) (increase(podpost_http_failures_total{service="api"}[5m])) / sum by (service, operation, method) (increase(podpost_http_requests_total{service="api"}[5m])) > 0.10)
+                  and (sum by (service, operation, method) (increase(podpost_http_requests_total{service="api"}[5m])) >= 20)
+                )
+                or (sum by (service, operation, method) (increase(podpost_http_failures_total{service="api"}[5m])) >= 5)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        labels:
+          severity: critical
+          signal_scope: api_request
+        annotations:
+          summary: "API route {{ $$labels.method }} {{ $$labels.operation }} is returning 5xx responses above threshold."
+          runbook_url: "${PODPOST_RUNBOOK_URL}#api-5xx-failures"
+      - uid: podpost-dependency-failures
+        title: PodPost dependency failures
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: podpost-prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                (
+                  (sum by (service, integration, operation) (increase(podpost_integration_failures_total{integration=~"postgresql|rabbitmq|object_storage"}[5m])) / sum by (service, integration, operation) (increase(podpost_integration_requests_total{integration=~"postgresql|rabbitmq|object_storage"}[5m])) > 0.10)
+                  and (sum by (service, integration, operation) (increase(podpost_integration_requests_total{integration=~"postgresql|rabbitmq|object_storage"}[5m])) >= 20)
+                )
+                or (sum by (service, integration, operation) (increase(podpost_integration_failures_total{integration=~"postgresql|rabbitmq|object_storage"}[5m])) >= 5)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        labels:
+          severity: critical
+          signal_scope: integration
+        annotations:
+          summary: "{{ $$labels.service }} {{ $$labels.integration }} {{ $$labels.operation }} attempts are failing above threshold."
+          runbook_url: "${PODPOST_RUNBOOK_URL}#dependency-failures"
+      - uid: podpost-provider-failures
+        title: PodPost provider operation failures
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: podpost-prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                (
+                  (sum by (service, integration, provider, operation) (increase(podpost_integration_failures_total{integration=~"speech_provider|text_provider"}[5m])) / sum by (service, integration, provider, operation) (increase(podpost_integration_requests_total{integration=~"speech_provider|text_provider"}[5m])) > 0.10)
+                  and (sum by (service, integration, provider, operation) (increase(podpost_integration_requests_total{integration=~"speech_provider|text_provider"}[5m])) >= 20)
+                )
+                or (sum by (service, integration, provider, operation) (increase(podpost_integration_failures_total{integration=~"speech_provider|text_provider"}[5m])) >= 5)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        labels:
+          severity: critical
+          signal_scope: provider_operation
+        annotations:
+          summary: "Provider {{ $$labels.provider }} {{ $$labels.operation }} attempts are failing above threshold."
+          runbook_url: "${PODPOST_RUNBOOK_URL}#provider-failures"
+      - uid: podpost-conversion-failures
+        title: PodPost conversion failures
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: podpost-prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                sum by (service, provider, operation) (increase(podpost_conversions_total{outcome="failure"}[5m])) >= 5
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        labels:
+          severity: critical
+          signal_scope: conversion_workflow
+        annotations:
+          summary: "At least 5 PDF-to-MP3 conversions failed in 5 minutes (provider {{ $$labels.provider }})."
+          runbook_url: "${PODPOST_RUNBOOK_URL}#conversion-failures"
