@@ -1,3 +1,5 @@
+"""Safe problem responses for the public API."""
+
 from __future__ import annotations
 
 from fastapi import HTTPException, status
@@ -17,6 +19,8 @@ SAFE_MESSAGES = {
 
 
 class ApiProblem(HTTPException):
+    """HTTP error with a stable ``code`` and a user-safe localized ``message``."""
+
     def __init__(self, status_code: int, code: str, message: str | None = None):
         super().__init__(
             status_code=status_code,
@@ -30,4 +34,5 @@ class ApiProblem(HTTPException):
 
 
 def rate_limit_problem(code: str) -> ApiProblem:
+    """Build the 429 problem for a request-rate or concurrency limit code."""
     return ApiProblem(status.HTTP_429_TOO_MANY_REQUESTS, code)

@@ -95,8 +95,9 @@ certificate Secret, and DNS for the configured hostname.
 ## Tests and diagnosis
 
 ```sh
-PYTHONPATH=services/api pytest services/api/tests
-PYTHONPATH=services/worker pytest services/worker/tests
+(cd services/api && PYTHONPATH=. pytest -m "not integration" tests)
+(cd services/worker && PYTHONPATH=. pytest -m "not integration" tests)
+scripts/test-integration.sh
 npm --prefix apps/web test
 npm --prefix apps/web run build
 helm lint deploy/helm/podpost
@@ -135,6 +136,75 @@ npm --prefix apps/web run test:e2e -- --grep "20 compatible"
 
 It requires a configured deployment and a provider API key with sufficient
 quota. It is intentionally excluded from routine CI to avoid provider costs.
+
+## Local observability
+
+Prometheus and Grafana run in Docker Compose (`deploy/observability/compose.yaml`)
+alongside the kind deployment; the application itself stays in Kubernetes.
+
+Prerequisites: a running local deployment (above), Docker with Compose v2, and
+`kubectl` access to the `kind-podpost` context. Create the private settings
+file from the "Local observability" block of `.env.example`:
+
+```sh
+sed -n '/Local observability/,$p' .env.example > .env.observability
+# then set GRAFANA_ADMIN_PASSWORD, NTFY_TOPIC, and NTFY_TOKEN in .env.observability
+```
+
+Start and verify:
+
+```sh
+scripts/observability-up.sh
+curl --fail http://127.0.0.1:18000/metrics   # API (port-forward to service 8000)
+curl --fail http://127.0.0.1:18001/metrics   # worker (port-forward to service 8001)
+docker compose --env-file .env.observability -f deploy/observability/compose.yaml ps
+```
+
+- Grafana: `http://127.0.0.1:3000`. Log in with `GRAFANA_ADMIN_USER` and
+  `GRAFANA_ADMIN_PASSWORD` and open the **PodPost overview** dashboard. Alert
+  rules are listed under **Alerting → Alert rules**, in the PodPost folder.
+- Prometheus: `http://127.0.0.1:9090/targets` should show `podpost-api` and
+  `podpost-worker` as `UP`.
+
+The metrics port-forwards bind to loopback. On Linux they also bind to the
+Docker bridge gateway, so Prometheus can reach them through
+`host.docker.internal` (Compose maps it to `host-gateway`). Docker Desktop
+provides that alias natively. The UI ports also bind to loopback, and the
+metrics endpoints are never exposed through the web proxy or Gateway.
+
+Alert notifications go to `${NTFY_BASE_URL}/${NTFY_TOPIC}` with
+`Authorization: Bearer ${NTFY_TOKEN}`. The values are read from the
+environment and are never written to provisioning files. To check delivery,
+open **Alerting → Contact points → podpost-ntfy → Test** in Grafana. To verify
+the rules without ntfy or any provider:
+
+```sh
+scripts/test-alert.sh
+```
+
+This starts an isolated Compose project (`podpost-alert-test`, ports 13000,
+19090, and 18080) with a synthetic exporter and a local webhook receiver. It
+checks that each rule goes from Pending to Firing after the 2-minute pending
+period, that delivery uses the expected token, that a below-threshold signal
+stays silent, and that no repeat notification arrives during the cooldown. It
+then removes the project.
+
+Diagnosis:
+
+- A target is `DOWN` in Prometheus: check the port-forward logs in
+  `${TMPDIR:-/tmp}/podpost-observability-{api,worker}.log` and confirm the pods
+  are ready.
+- Grafana shows no data: check that the datasource `Prometheus` is healthy under
+  **Connections → Data sources**.
+- Compose reports `set GRAFANA_ADMIN_PASSWORD`: `.env.observability` is
+  missing a required value.
+
+- `curl http://localhost:8080/metrics` through the web service returns the
+  frontend's HTML page. That is expected: metrics are only available on the
+  internal API and worker ports.
+
+Stop with `scripts/observability-down.sh`. Add `--volumes` to also delete
+stored metrics and Grafana state.
 
 ## Stop and reset local data
 

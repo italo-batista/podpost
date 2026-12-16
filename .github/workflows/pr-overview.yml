@@ -5,19 +5,18 @@ on:
     workflows: ["CI"]
     types: [completed]
 
+# workflow_run always runs this file from the default branch with a write token. It never
+# checks out or executes pull request code; it only reads PR metadata and CI results.
 permissions:
   actions: read
   contents: read
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   attach-overview:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/github-script@v7
         id: overview
         with:
@@ -42,14 +41,20 @@ jobs:
               [names.some(path => path.startsWith("services/api/")), "API"],
               [names.some(path => path.startsWith("services/worker/")), "Worker"],
               [names.some(path => path.startsWith("contracts/")), "Service contracts"],
-              [names.some(path => path.startsWith("deploy/")), "Deployment"],
+              [names.some(path => path.startsWith("deploy/") && !path.startsWith("deploy/observability/")), "Deployment"],
+              [names.some(path => path.startsWith("deploy/observability/")), "Observability and alerting"],
+              [names.some(path => path.startsWith("scripts/")), "Developer and operations scripts"],
+              [names.some(path => path.startsWith("docs/")), "Architecture and runbook documentation"],
               [names.some(path => path.startsWith(".github/")), "Delivery automation"],
               [names.some(path => !path.includes("/") || path.startsWith("specs/")), "Project documentation and specifications"]
             ].filter(([changed]) => changed).map(([, area]) => area);
             const risks = [];
             if (names.some(path => path.startsWith("apps/web/"))) risks.push("Review accessible upload, live status, and completed-only download behavior.");
             if (names.some(path => path.startsWith("services/"))) risks.push("Review conversion failure handling, privacy boundaries, and cleanup.");
-            if (names.some(path => path.startsWith("deploy/"))) risks.push("Review deployment values, readiness, isolation, and rollback behavior.");
+            if (names.some(path => path.startsWith("deploy/") && !path.startsWith("deploy/observability/"))) risks.push("Review deployment values, readiness, isolation, and rollback behavior.");
+            if (names.some(path => path.startsWith("deploy/observability/"))) risks.push("Review alert thresholds, notification routing, and that no secret is stored in provisioning files.");
+            if (names.some(path => path.startsWith("scripts/"))) risks.push("Review script safety: what each script starts, stops, or deletes.");
+            if (names.some(path => /(^|\/)(VERSION|CHANGELOG\.md|Chart\.yaml|pyproject\.toml|package\.json)$/.test(path))) risks.push("Review release metadata: versions must stay consistent with VERSION.");
             if (names.some(path => path.startsWith("contracts/"))) risks.push("Review compatibility for API and worker consumers.");
             if (!risks.length) risks.push("Confirm documentation and specification changes remain aligned with implementation.");
             const verification = run.conclusion === "success" ? "PASS" : run.conclusion.toUpperCase();
@@ -59,10 +64,12 @@ jobs:
             const checks = jobs.data.jobs.map(job =>
               `- **${job.name}:** ${job.conclusion ?? job.status}`
             );
+            const marker = "<!-- podpost-pr-overview -->";
             const content = [
+              marker,
               `# PR #${pull.number} — implementation overview`,
               "",
-              `**CI verification:** ${verification} (run ${run.run_number})`,
+              `**CI verification:** ${verification} ([run ${run.run_number}](${run.html_url}))`,
               `**Commit:** \`${run.head_sha.slice(0, 12)}\``,
               "",
               "## Affected areas",
@@ -83,6 +90,24 @@ jobs:
             core.summary.addRaw(content);
             await core.summary.write();
             core.setOutput("has-pr", "true");
+
+            // Keep one overview comment per PR: update it on every CI run instead of
+            // adding a new comment each time.
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: pull.number, per_page: 100
+            });
+            const existing = comments.find(comment =>
+              comment.user?.type === "Bot" && comment.body?.startsWith(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner, repo, comment_id: existing.id, body: content
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pull.number, body: content
+              });
+            }
       - uses: actions/upload-artifact@v4
         if: steps.overview.outputs.has-pr == 'true'
         with:

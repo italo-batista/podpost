@@ -1,3 +1,5 @@
+"""Per-deployment request-rate and concurrent-conversion limits backed by PostgreSQL."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -15,10 +17,11 @@ from app.adapters.database import (
 
 
 class LimitExceeded(Exception):
-    pass
+    """A limit was reached; the message is the public problem code."""
 
 
 async def check_request_rate(session: AsyncSession, deployment_id: str, maximum: int) -> None:
+    """Enforce a one-minute sliding window of accepted uploads and record this request."""
     now = utcnow()
     await lock_deployment(session, deployment_id)
     await session.execute(
@@ -40,6 +43,7 @@ async def check_request_rate(session: AsyncSession, deployment_id: str, maximum:
 
 
 async def check_conversion_capacity(session: AsyncSession, settings: Settings) -> None:
+    """Reject new work when queued plus processing conversions reach the configured limit."""
     await lock_deployment(session, settings.deployment_id)
     count = await count_active_conversions(session, settings.deployment_id)
     if count >= settings.max_concurrent_conversions:

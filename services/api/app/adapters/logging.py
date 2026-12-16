@@ -1,3 +1,5 @@
+"""JSON logging with redaction of secrets and conversion capability identifiers."""
+
 from __future__ import annotations
 
 import json
@@ -12,6 +14,8 @@ _URL_CAPABILITY_PATTERN = re.compile(r"(/conversions/)[A-Za-z0-9_-]{32,128}")
 
 
 class RedactingFilter(logging.Filter):
+    """Rewrite each record so credentials and conversion IDs never reach log output."""
+
     def filter(self, record: logging.LogRecord) -> bool:
         rendered = record.getMessage()
         rendered = _SECRET_PATTERN.sub(r"\1\2[REDACTED]", rendered)
@@ -23,6 +27,7 @@ class RedactingFilter(logging.Filter):
 
 
 def configure_logging() -> None:
+    """Replace root handlers with a single redacting JSON stream handler."""
     root = logging.getLogger()
     handler = logging.StreamHandler()
     handler.addFilter(RedactingFilter())
@@ -32,6 +37,8 @@ def configure_logging() -> None:
 
 
 class JsonFormatter(logging.Formatter):
+    """Format records as one JSON object per line."""
+
     def format(self, record: logging.LogRecord) -> str:
         return json.dumps(
             {

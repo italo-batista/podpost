@@ -1,0 +1,74 @@
+# Local observability stack for PodPost. The application itself keeps running in
+# kind/Kubernetes; scripts/observability-up.sh port-forwards the internal API (18000) and
+# worker (18001) metrics endpoints to the host, and Prometheus scrapes them from here.
+#
+# Configuration comes from the environment (see .env.example, "Local observability").
+# UI ports bind to loopback only.
+#
+# The "alert-test" profile adds a synthetic metrics exporter and a local webhook receiver
+# used by scripts/test-alert.sh; it never contacts a speech/text provider or ntfy.sh.
+name: podpost-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/${PROMETHEUS_CONFIG:-prometheus.yml}
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      # Docker Desktop provides host.docker.internal; this mapping adds it on Linux.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    depends_on:
+      - prometheus
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env.observability}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: http://127.0.0.1:${GRAFANA_PORT:-3000}
+      # Interpolated into alerting provisioning files; never written to them.
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NTFY_TOPIC: ${NTFY_TOPIC:?set NTFY_TOPIC in .env.observability}
+      NTFY_TOKEN: ${NTFY_TOKEN:?set NTFY_TOKEN in .env.observability}
+      PODPOST_RUNBOOK_URL: ${PODPOST_RUNBOOK_URL:-https://github.com/italo-batista/podpost/blob/main/docs/runbooks/integration-failure-alert.md}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    restart: unless-stopped
+
+  metrics-simulator:
+    profiles: ["alert-test"]
+    image: python:3.12-slim
+    command: ["python", "-I", "/test/metrics-simulator.py"]
+    volumes:
+      - ./test:/test:ro
+
+  webhook-receiver:
+    profiles: ["alert-test"]
+    image: python:3.12-slim
+    command: ["python", "-I", "/test/webhook-receiver.py"]
+    environment:
+      EXPECTED_AUTHORIZATION: Bearer ${NTFY_TOKEN:-}
+    ports:
+      - "127.0.0.1:${WEBHOOK_RECEIVER_PORT:-18080}:8080"
+    volumes:
+      - ./test:/test:ro
+
+volumes:
+  prometheus-data:
+  grafana-data:

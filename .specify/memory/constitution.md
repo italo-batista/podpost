@@ -1,18 +1,18 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 -> 2.1.0
+Version change: 2.1.0 -> 2.2.0
 Modified principles:
-- 3. Make Correctness Clear and Code Documented (documentation requirements clarified)
-- 5. Make Behavior Verifiable (tests required for every behavior change)
-- 9. Make Local Development Reproducible (executable local and development workflow)
-- 10. Package and Deploy with Docker and Kubernetes (local and cloud workflow clarified)
-- 11. Automate Delivery and Production Readiness (PR artifact requirement added)
-- 13. Deliver in Small, Reviewable Steps (bug-focused review requirement added)
+- None
+Added principles:
+- 14. Observability by Default
+- 15. Actionable Failure Alerting
+- 16. Continuous Architecture and Code Documentation
+- 17. Automated Integration Testing Gate
+- 18. Standard Formatting and Automated Lint Fixing
 Added sections:
-- Additional Constraints
-- Development Workflow
+- None
 Removed sections:
-- Decision and Compliance (requirements incorporated into Governance)
+- None
 Follow-up TODOs: None
 -->
 
@@ -132,6 +132,50 @@ failure paths rather than treating passing tests as proof that no bugs exist. Fo
 interface changes, preserve compatibility where practical and provide a safe migration or
 rollback path when risk warrants it.
 
+### 14. Observability by Default
+
+Every external integration, API endpoint, and core workflow, including audio transcription,
+MUST expose Prometheus-compatible metrics for request count, latency, and failures. Metrics
+MUST carry provider, operation, and error or status type labels sufficient to diagnose affected
+paths. Grafana dashboards for these signals MUST be maintained as versioned code and kept
+compatible with each released application version.
+
+### 15. Actionable Failure Alerting
+
+Observability MUST include versioned alert rules for critical failure rates and provider
+outages. Rules MUST use for-duration and cooldown or equivalent anti-noise thresholds so alerts
+are actionable rather than self-generated noise. Every alerting configuration MUST route to at
+least one zero-cost notification channel, such as SMTP email or a free webhook or messaging
+service, and MUST link to a documented runbook describing diagnosis, mitigation, escalation,
+and recovery.
+
+### 16. Continuous Architecture and Code Documentation
+
+Public interfaces, adapters, configuration schemas, and non-obvious domain logic MUST have
+up-to-date docstrings or comments in the documentation format standard for the implementation
+language. Documentation MUST describe behavior and intent, not merely restate code.
+
+Every release, starting with the 0.1.0 baseline and for every subsequent minor or major
+release, MUST include an architecture overview at `docs/architecture/vX.Y.Z.md`. The overview
+MUST cover components, data flows, external dependencies, and observability and alerting
+topology. Mermaid diagrams MUST be used where a diagram improves understanding of architecture
+or runtime flows.
+
+### 17. Automated Integration Testing Gate
+
+No feature or provider adapter is considered complete unless automated integration tests exercise
+real wiring across HTTP or routing, configuration, serialization, error handling, and metric
+emission. Integration tests MUST run against isolated test doubles or ephemeral containers.
+CI MUST never consume paid external API quotas; credentials or paid services MUST NOT be required
+for the integration test gate.
+
+### 18. Standard Formatting and Automated Lint Fixing
+
+All maintained code MUST follow repository-defined formatting patterns and language-standard
+style rules. Lint configuration MUST identify errors for CI and MUST be paired with executable
+repository scripts that format code and automatically fix safe lint violations. CI MUST run
+formatting and lint checks without silently rewriting the worktree.
+
 ## Additional Constraints
 
 - The root `CHANGELOG.md` and `VERSION` are maintained project artifacts, not generated
@@ -140,6 +184,10 @@ rollback path when risk warrants it.
   configuration and secrets MUST remain outside those images.
 - Pull-request overview artifacts MUST be readable without requiring reviewers to interpret raw
   build logs. They MUST accurately distinguish passed, failed, and skipped verification.
+- Prometheus metrics, Grafana dashboards, alert rules, alert notification configuration, and
+  runbooks MUST be version-controlled as releaseable operational assets.
+- Architecture overview documents MUST correspond to the released version and retain content
+  for the 0.1.0 baseline and all subsequent minor and major releases.
 
 ## Development Workflow
 
@@ -153,6 +201,11 @@ rollback path when risk warrants it.
   containerized Kubernetes environment.
 - Production promotion MUST use verified versioned images, readiness gates, and a documented
   rollback path.
+- Every external integration, endpoint, core workflow, feature, and provider adapter change MUST
+  add or update applicable metrics, dashboards, alert rules, runbooks, integration tests, and
+  language-standard public documentation.
+- CI MUST run formatting and lint checks plus the integration testing gate before merge or
+  release. Formatting and lint tools MUST provide executable fix scripts for contributors.
 
 ## Governance
 
@@ -169,7 +222,7 @@ not met. An exception MUST state its rationale, risk, and, when temporary, a bou
 resolve it. Review MUST consider correctness, security, privacy, tests, documentation, and
 operational impact.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
+**Version**: 2.2.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-15
 
 ## Reference
 

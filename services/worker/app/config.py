@@ -1,3 +1,5 @@
+"""Worker configuration loaded from environment variables."""
+
 from __future__ import annotations
 
 import hashlib
@@ -11,6 +13,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class WorkerSettings(BaseSettings):
+    """Environment-driven worker settings; secrets are excluded from ``repr``.
+
+    ``text_provider`` enables optional narration text preparation through the
+    OpenAI-compatible endpoint and therefore cannot be combined with Deepgram.
+    """
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
     app_environment: str = "production"
@@ -34,6 +42,7 @@ class WorkerSettings(BaseSettings):
     max_attempts: int = 3
 
     def validation_errors(self) -> list[str]:
+        """Return human-readable configuration problems; an empty list means valid."""
         required = {
             "BROKER_URL": self.broker_url,
             "WORKER_TOKEN": self.worker_token,
@@ -80,6 +89,11 @@ class WorkerSettings(BaseSettings):
         return errors
 
     def config_version(self) -> str:
+        """Hash the provider-affecting settings.
+
+        Must match the API's computation so jobs queued under a different provider
+        configuration are rejected rather than processed with the wrong settings.
+        """
         snapshot = {
             "deployment_id": self.deployment_id,
             "text_provider": self.text_provider,
@@ -95,4 +109,5 @@ class WorkerSettings(BaseSettings):
 
 @lru_cache
 def get_settings() -> WorkerSettings:
+    """Return the process-wide cached settings."""
     return WorkerSettings()
